@@ -101,10 +101,14 @@ async function refreshLiveOperations(latestAgentData = null) {
     const alerts = normalizeList(alertsRaw, ["alerts", "items", "data"]);
     const recoveryLogs = normalizeList(logsRaw, ["logs", "items", "data"]);
     const drafts = latestAgentData?.result?.customer_notifications || [];
-    const targetSku = alerts[0]?.sku || drafts[0]?.sku || "SKU-105";
-    const restockQty = Math.max(10, Number(alerts[0]?.reorder_level || 15) - Number(alerts[0]?.stock || 0));
-    const draftMsg = drafts[0]?.message || `Priority restock approved for ${targetSku}`;
-    const skuOptions = inventory.map(i => `<option value="${i.sku}">${i.sku} — ${i.name} (Stock: ${i.stock}, Price: ${i.price})</option>`).join("");
+    const defaultSku = alerts[0]?.sku || drafts[0]?.sku || inventory[0]?.sku || "SKU-105";
+    const defaultQty = Math.max(10, Number(alerts[0]?.reorder_level || 15) - Number(alerts[0]?.stock || 0));
+    const defaultMsg = drafts[0]?.message || `Priority restock approved for ${defaultSku}`;
+
+    const skuOptions = inventory.map(i =>
+      `<option value="${i.sku}" ${i.sku === defaultSku ? "selected" : ""}>${i.sku} — ${i.name} (Stock: ${i.stock}, Price: ${i.price})</option>`
+    ).join("");
+
     ops.innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px;">
         <div class="card" style="padding:14px;border-radius:10px;"><div>Total Revenue</div><div style="font-size:22px;font-weight:700;">${dash.total_revenue ?? 0}</div></div>
@@ -112,12 +116,20 @@ async function refreshLiveOperations(latestAgentData = null) {
         <div class="card" style="padding:14px;border-radius:10px;"><div>Low-Stock Alerts</div><div style="font-size:22px;font-weight:700;">${alerts.length}</div></div>
         <div class="card" style="padding:14px;border-radius:10px;"><div>Approved Recoveries</div><div style="font-size:22px;font-weight:700;">${recoveryLogs.length}</div></div>
       </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;">
-        <button id="approve-recovery-btn" type="button">Approve & Execute Recovery (${targetSku}, +${restockQty})</button>
+
+      <h3>Approve & Execute Recovery (Custom Inputs)</h3>
+      <form id="recovery-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:20px;">
+        <select id="rec-sku">${skuOptions}</select>
+        <input id="rec-qty" type="number" min="1" value="${defaultQty}" required style="width:90px;" />
+        <input id="rec-msg" type="text" value="${defaultMsg.replace(/"/g, "&quot;")}" placeholder="Customer notification message" style="min-width:260px;flex:1;" />
+        <button id="approve-recovery-btn" type="submit">Approve & Execute Recovery</button>
         <button id="reset-demo-btn" type="button">Reset Demo Data</button>
-      </div>
+        <span id="recovery-status" style="color:#f87171;"></span>
+      </form>
+
       <h3>Approved Recovery Audit Log (${recoveryLogs.length})</h3>
       ${recoveryLogs.length ? `<table style="width:100%;border-collapse:collapse;margin-bottom:20px;"><thead><tr><th>ID</th><th>SKU</th><th>Item</th><th>Stock Change</th><th>Customer Notification</th><th>Status</th></tr></thead><tbody>${recoveryLogs.map(log => `<tr><td>${log.id}</td><td>${log.sku}</td><td>${log.item_name}</td><td>${log.previous_stock} -> ${log.new_stock} (+${log.quantity_added})</td><td>${log.customer_message || "-"}</td><td><strong>${log.status}</strong></td></tr>`).join("")}</tbody></table>` : `<p>No approved recoveries logged yet.</p>`}
+
       <h3>Create Invoice & Billing</h3>
       <form id="invoice-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
         <input id="inv-customer" type="text" placeholder="Customer name" required />
@@ -126,11 +138,32 @@ async function refreshLiveOperations(latestAgentData = null) {
         <button type="submit">Create Invoice</button>
         <span id="invoice-status" style="color:#f87171;"></span>
       </form>
+
       <h4>Live Inventory</h4>
       <table style="width:100%;border-collapse:collapse;margin-bottom:20px;"><thead><tr><th>SKU</th><th>Item</th><th>Stock</th><th>Price</th></tr></thead><tbody>${inventory.map(i => `<tr><td>${i.sku}</td><td>${i.name}</td><td>${i.stock}</td><td>${i.price}</td></tr>`).join("")}</tbody></table>
+
       <h4>Recent Invoices</h4>
       <table style="width:100%;border-collapse:collapse;"><thead><tr><th>ID</th><th>Customer</th><th>SKU</th><th>Qty</th><th>Total</th></tr></thead><tbody>${invoices.map(inv => `<tr><td>${inv.id}</td><td>${inv.customer}</td><td>${inv.sku}</td><td>${inv.quantity}</td><td>${inv.total}</td></tr>`).join("")}</tbody></table>
     `;
+
+    document.getElementById("recovery-form")?.addEventListener("submit", async e => {
+      e.preventDefault();
+      const sku = document.getElementById("rec-sku")?.value;
+      const quantity = Number(document.getElementById("rec-qty")?.value || 0);
+      const customer_message = document.getElementById("rec-msg")?.value.trim() || "";
+      const statusEl = document.getElementById("recovery-status");
+      if (!sku || quantity <= 0) return;
+      try {
+        await api("/approve-recovery", {
+          method: "POST",
+          body: JSON.stringify({ sku, quantity, customer_message }),
+        });
+        await refreshLiveOperations(latestAgentData);
+      } catch (err) {
+        if (statusEl) statusEl.textContent = err.message || "Recovery failed";
+      }
+    });
+
     document.getElementById("invoice-form")?.addEventListener("submit", async e => {
       e.preventDefault();
       const customer = document.getElementById("inv-customer")?.value.trim();
@@ -145,10 +178,7 @@ async function refreshLiveOperations(latestAgentData = null) {
         if (statusEl) statusEl.textContent = err.message || "Invoice failed";
       }
     });
-    document.getElementById("approve-recovery-btn")?.addEventListener("click", async () => {
-      await api("/approve-recovery", { method: "POST", body: JSON.stringify({ sku: targetSku, quantity: restockQty, customer_message: draftMsg }) });
-      await refreshLiveOperations(latestAgentData);
-    });
+
     document.getElementById("reset-demo-btn")?.addEventListener("click", async () => {
       await api("/reset-demo", { method: "POST" });
       await refreshLiveOperations(null);
