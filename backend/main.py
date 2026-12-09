@@ -1,4 +1,4 @@
-﻿from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Any
@@ -11,7 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from db import (
+from backend.db import (
     init_db,
     save_run,
     get_run,
@@ -104,25 +104,25 @@ def build_agent_context(req_context: dict[str, Any], task: str) -> dict[str, Any
     return merged
 
 
+
 def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | None:
     try:
-        from ai_engine.risk_agent import analyze_business_risks
-        from ai_engine.analyst_agent import analyze_business
-        from ai_engine.simulation_agent import simulate_business_scenario
-        from ai_engine.recovery_agent import generate_recovery_plan
+        from ai_engine.coordinator import run_business_analysis
     except ImportError:
         return None
 
     agent_ctx = build_agent_context(context, task)
 
-    risk_out = analyze_business_risks(agent_ctx)
-    analyst_out = analyze_business(risk_out)
-    sim_out = simulate_business_scenario(
+    report = run_business_analysis(
         agent_ctx,
         extra_delay=float((context or {}).get("extra_delay", 1)),
         usage_increase=float((context or {}).get("usage_increase", 15)),
     )
-    recovery_out = generate_recovery_plan(risk_out)
+
+    risk_out = report["risk_analysis"]
+    analyst_out = report["business_analysis"]
+    sim_out = report["simulation"]
+    recovery_out = report["recovery_plan"]
 
     steps = [
         f"Risk Detection Agent found {risk_out.get('total_risks', 0)} risk(s) (level: {risk_out.get('risk_level', 'LOW')})",
@@ -131,7 +131,7 @@ def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | N
         f"Recovery Agent prepared {recovery_out.get('total_recovery_plans', 0)} recovery plan(s)",
     ]
 
-    result: dict[str, Any] = {
+    result = {
         "summary": analyst_out.get("summary", f"Completed analysis for: {task}"),
         "risk_detection": risk_out,
         "business_analyst": analyst_out,
@@ -140,7 +140,7 @@ def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | N
     }
 
     return {"steps": steps, "result": result}
-
+    return {"steps": steps, "result": result}
 
 @app.get("/")
 def root():
