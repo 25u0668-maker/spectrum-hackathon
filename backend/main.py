@@ -175,3 +175,7 @@ def dashboard():
 @app.get("/alerts")
 def alerts():
     return get_low_stock_items()
+
+    @app.get("/sales")
+def sales():
+    return get_sales()
