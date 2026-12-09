@@ -49,6 +49,7 @@ const defaultState = {
 };
 
 let state = JSON.parse(localStorage.getItem("stockify_v2")) || defaultState;
+const $ = (id) => document.getElementById(id);
 
 function logAudit(module, details, actor = "John Doe") {
   const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -60,38 +61,9 @@ function saveState() {
   renderAll();
 }
 
-// Sidebar Collapse & Navigation
-document.getElementById("collapse-sidebar").addEventListener("click", () => {
-  document.getElementById("sidebar").classList.toggle("collapsed");
-});
-
-function switchView(viewName) {
-  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === viewName));
-  document.querySelectorAll(".view-section").forEach(sec => sec.classList.add("hidden"));
-  document.getElementById(`view-${viewName}`).classList.remove("hidden");
-}
-
-document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => switchView(btn.dataset.view)));
-document.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => switchView(btn.dataset.jump)));
-document.getElementById("notif-btn").addEventListener("click", () => switchView("products"));
-
-// Backend Health Check
-async function checkBackend() {
-  const badge = document.getElementById("backend-badge");
-  try {
-    const res = await fetch(`${API_BASE}/health`);
-    const data = await res.json();
-    if (data.status === "ok") {
-      badge.textContent = "● AI Engine Online";
-      badge.className = "status-pill online";
-    }
-  } catch {
-    badge.textContent = "● Local Workspace";
-    badge.className = "status-pill offline";
-  }
-}
-
-// Sales Performance Smooth Area Chart with Y-Axis & Hover Tooltips
+// =========================================================
+// 1. SALES PERFORMANCE GRAPH (HTML5 CANVAS - 100% VISIBLE)
+// =========================================================
 const chartData = {
   daily: {
     total: "₹1,62,600",
@@ -128,26 +100,170 @@ const chartData = {
   }
 };
 
-function buildSmoothPath(pts) {
-  if (pts.length === 0) return "";
-  let d = `M ${pts[0][0]} ${pts[0][1]}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x0, y0] = pts[i];
-    const [x1, y1] = pts[i + 1];
-    const cx = (x0 + x1) / 2;
-    d += ` C ${cx} ${y0}, ${cx} ${y1}, ${x1} ${y1}`;
-  }
-  return d;
-}
+let currentRange = "monthly";
 
-function renderChart(range = "monthly") {
+function drawSalesChart(range = currentRange, hoverIdx = -1) {
+  currentRange = range;
   const d = chartData[range];
-  document.getElementById("chart-total").textContent = d.total;
-  document.getElementById("chart-growth").textContent = d.growth;
-  document.getElementById("chart-sub").textContent = d.sub;
+  if ($("chart-total")) $("chart-total").textContent = d.total;
+  if ($("chart-growth")) $("chart-growth").textContent = d.growth;
+  if ($("chart-sub")) $("chart-sub").textContent = d.sub;
 
-  const leftPad = 56;
-  const rightX = 650;
-  const topY = 20;
-  const bottomY = 205;
-  const chart
+  // Find or create the canvas inside the Sales Performance panel
+  const legendEl = document.querySelector("#view-dashboard .legend");
+  if (!legendEl) return;
+
+  let container = $("sales-canvas-box");
+  if (!container) {
+    // Remove old SVG if present
+    const oldSvg = $("sales-svg");
+    if (oldSvg) oldSvg.remove();
+
+    container = document.createElement("div");
+    container.id = "sales-canvas-box";
+    container.style.cssText = "position:relative;width:100%;height:240px;margin-top:8px;";
+    container.innerHTML = `
+      <canvas id="sales-canvas" style="width:100%;height:240px;display:block;"></canvas>
+      <div id="sales-tip" style="display:none;position:absolute;pointer-events:none;background:#0e1613;border:1px solid #10b981;border-radius:8px;padding:8px 11px;font-size:12px;color:#f3f4f6;box-shadow:0 8px 20px rgba(0,0,0,0.5);transform:translate(-50%,-115%);white-space:nowrap;z-index:20;"></div>
+    `;
+    legendEl.parentElement.appendChild(container);
+  }
+
+  const canvas = $("sales-canvas");
+  const dpr = window.devicePixelRatio || 1;
+  const W = container.clientWidth || 640;
+  const H = 240;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+
+  const padL = 54, padR = 24, padT = 18, padB = 32;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const baseY = padT + plotH;
+
+  // 1. Horizontal Gridlines + Y-Axis INR Labels
+  ctx.font = "11px Inter, Segoe UI, sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  d.yLabels.forEach((lbl, i) => {
+    const y = baseY - (i / (d.yLabels.length - 1)) * plotH;
+    ctx.beginPath();
+    ctx.setLineDash(i === 0 ? [] : [4, 4]);
+    ctx.strokeStyle = "#23322c";
+    ctx.lineWidth = 1;
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#9ca3af";
+    ctx.fillText(lbl, padL - 10, y);
+  });
+  ctx.setLineDash([]);
+
+  // Compute point coordinates
+  const ptsS = d.sales.map((v, i) => ({
+    x: padL + (i / (d.labels.length - 1)) * plotW,
+    y: baseY - (v / d.maxVal) * plotH
+  }));
+  const ptsP = d.purch.map((v, i) => ({
+    x: padL + (i / (d.labels.length - 1)) * plotW,
+    y: baseY - (v / d.maxVal) * plotH
+  }));
+
+  function traceSmoothCurve(pts) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const cx = (pts[i].x + pts[i + 1].x) / 2;
+      ctx.bezierCurveTo(cx, pts[i].y, cx, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y);
+    }
+  }
+
+  // 2. Shaded Emerald Area under Sales Curve
+  const grad = ctx.createLinearGradient(0, padT, 0, baseY);
+  grad.addColorStop(0, "rgba(16, 185, 129, 0.34)");
+  grad.addColorStop(1, "rgba(16, 185, 129, 0.0)");
+
+  ctx.beginPath();
+  traceSmoothCurve(ptsS);
+  ctx.lineTo(ptsS[ptsS.length - 1].x, baseY);
+  ctx.lineTo(ptsS[0].x, baseY);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // 3. Purchases Dashed Gray Line
+  ctx.beginPath();
+  ctx.setLineDash([5, 5]);
+  traceSmoothCurve(ptsP);
+  ctx.strokeStyle = "#9ca3af";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 4. Sales Solid Emerald Line
+  ctx.beginPath();
+  traceSmoothCurve(ptsS);
+  ctx.strokeStyle = "#10b981";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // 5. Hover Vertical Guide Line
+  if (hoverIdx >= 0 && ptsS[hoverIdx]) {
+    ctx.beginPath();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 1;
+    ctx.moveTo(ptsS[hoverIdx].x, padT);
+    ctx.lineTo(ptsS[hoverIdx].x, baseY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 6. X-Axis Labels & Data Dots
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  d.labels.forEach((lbl, i) => {
+    ctx.fillStyle = i === hoverIdx ? "#10b981" : "#9ca3af";
+    ctx.fillText(lbl, ptsS[i].x, baseY + 10);
+
+    // Purchase dot
+    ctx.beginPath();
+    ctx.arc(ptsP[i].x, ptsP[i].y, i === hoverIdx ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#9ca3af";
+    ctx.fill();
+
+    // Sales dot
+    ctx.beginPath();
+    ctx.arc(ptsS[i].x, ptsS[i].y, i === hoverIdx ? 6.5 : 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#10b981";
+    ctx.fill();
+    ctx.strokeStyle = "#0c1310";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // Attach hover listener once
+  if (!canvas.dataset.bound) {
+    canvas.dataset.bound = "1";
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const curD = chartData[currentRange];
+      const step = (rect.width - padL - padR) / (curD.labels.length - 1);
+      const idx = Math.max(0, Math.min(curD.labels.length - 1, Math.round((mx - padL) / step)));
+
+      drawSalesChart(currentRange, idx);
+      const tip = $("sales-tip");
+      const px = padL + idx * step;
+      const py = padT + (rect.height - padT - padB) * (1 - curD.sales[idx] / curD.maxVal);
+      tip.style.left = `${px}px`;
+      tip.style.top = `${py}px`;
+      tip.style.display = "block";
+      tip.innerHTML = `<strong style="color:#10b981;display:block;margin-bottom:2px;">${curD.labels[idx]} Performance</strong>
+        <div>● Sales: ₹${curD.sales[idx]}${curD.unit}</div>
+        <div style="color:#9ca3af;">● Purchases: ₹${curD.purch[idx]}${curD.unit}</div>`;
+    });
