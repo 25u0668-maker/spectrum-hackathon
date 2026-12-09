@@ -1,5 +1,6 @@
 ﻿import sqlite3
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,7 @@ DB_PATH = Path(__file__).resolve().parent / "business.db"
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
     return conn
 
 
@@ -21,7 +23,8 @@ def init_db():
                 task TEXT NOT NULL,
                 status TEXT NOT NULL,
                 steps_json TEXT NOT NULL,
-                result_json TEXT NOT NULL
+                result_json TEXT NOT NULL,
+                created_at TEXT
             )
             """
         )
@@ -57,6 +60,21 @@ def init_db():
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS recovery_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                sku TEXT NOT NULL,
+                item_name TEXT NOT NULL,
+                quantity_added INTEGER NOT NULL,
+                previous_stock INTEGER NOT NULL,
+                new_stock INTEGER NOT NULL,
+                customer_message TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'approved',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
 
         existing = conn.execute("SELECT COUNT(*) FROM inventory").fetchone()[0]
         if existing == 0:
@@ -71,17 +89,20 @@ def init_db():
                 "INSERT INTO inventory (sku, name, price, stock, reorder_level) VALUES (?, ?, ?, ?, ?)",
                 seed_items,
             )
+        conn.commit()
 
 
 def save_run(run_id: str, task: str, status: str, steps: list[Any], result: dict[str, Any]):
+    now = datetime.now(timezone.utc).isoformat()
     with get_conn() as conn:
         conn.execute(
             """
-            INSERT OR REPLACE INTO runs (run_id, task, status, steps_json, result_json)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT OR REPLACE INTO runs (run_id, task, status, steps_json, result_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (run_id, task, status, json.dumps(steps), json.dumps(result)),
+            (run_id, task, status, json.dumps(steps), json.dumps(result), now),
         )
+        conn.commit()
 
 
 def _format_run(row) -> dict[str, Any]:
@@ -126,45 +147,131 @@ def get_sales():
 
 def create_invoice(customer: str, sku: str, quantity: int):
     with get_conn() as conn:
-        item = conn.execute("SELECT price, stock FROM inventory WHERE sku = ?", (sku,)).fetchone()
-        unit_price = float(item["price"]) if item else 10.0
+        item = conn.execute(
+            "SELECT sku, name, price, stock FROM inventory WHERE sku = ?",
+            (sku,),
+        ).fetchone()
+        if not item:
+            return None
+
+        current_stock = int(item["stock"])
+        if current_stock < quantity:
+            return None
+
+        unit_price = float(item["price"])
         total = round(unit_price * quantity, 2)
+        new_stock = current_stock - quantity
+
+        conn.execute(
+            "UPDATE inventory SET stock = ? WHERE sku = ?",
+            (new_stock, sku),
+        )
         cur = conn.execute(
             "INSERT INTO invoices (customer, sku, quantity, total) VALUES (?, ?, ?, ?)",
             (customer, sku, quantity, total),
         )
+        conn.execute(
+            "INSERT INTO sales (sku, quantity, revenue) VALUES (?, ?, ?)",
+            (sku, quantity, total),
+        )
         new_id = cur.lastrowid
-        row = conn.execute("SELECT id, customer, sku, quantity, total FROM invoices WHERE id = ?", (new_id,)).fetchone()
+        row = conn.execute(
+            "SELECT id, customer, sku, quantity, total FROM invoices WHERE id = ?",
+            (new_id,),
+        ).fetchone()
+        conn.commit()
         return dict(row)
 
 
 def record_sale(sku: str, quantity: int):
     with get_conn() as conn:
         item = conn.execute("SELECT price, stock FROM inventory WHERE sku = ?", (sku,)).fetchone()
-        unit_price = float(item["price"]) if item else 10.0
+        if not item:
+            return None
+        unit_price = float(item["price"])
         revenue = round(unit_price * quantity, 2)
         conn.execute(
             "INSERT INTO sales (sku, quantity, revenue) VALUES (?, ?, ?)",
             (sku, quantity, revenue),
         )
-        if item:
-            new_stock = max(0, int(item["stock"]) - quantity)
-            conn.execute("UPDATE inventory SET stock = ? WHERE sku = ?", (new_stock, sku))
+        new_stock = max(0, int(item["stock"]) - quantity)
+        conn.execute("UPDATE inventory SET stock = ? WHERE sku = ?", (new_stock, sku))
+        conn.commit()
+        return {"sku": sku, "quantity": quantity, "revenue": revenue, "new_stock": new_stock}
 
 
 def restock_item(sku: str, quantity: int):
     with get_conn() as conn:
-        conn.execute("UPDATE inventory SET stock = stock + ? WHERE sku = ?", (quantity, sku))
-        row = conn.execute("SELECT sku, name, price, stock, reorder_level FROM inventory WHERE sku = ?", (sku,)).fetchone()
-        return dict(row) if row else {"sku": sku, "error": "SKU not found"}
+        existing = conn.execute(
+            "SELECT sku, name, price, stock, reorder_level FROM inventory WHERE sku = ?",
+            (sku,),
+        ).fetchone()
+        if not existing:
+            return None
+        new_stock = int(existing["stock"]) + quantity
+        conn.execute("UPDATE inventory SET stock = ? WHERE sku = ?", (new_stock, sku))
+        row = conn.execute(
+            "SELECT sku, name, price, stock, reorder_level FROM inventory WHERE sku = ?",
+            (sku,),
+        ).fetchone()
+        conn.commit()
+        return dict(row) if row else None
+
+
+def log_recovery_action(
+    sku: str,
+    item_name: str,
+    quantity_added: int,
+    previous_stock: int,
+    new_stock: int,
+    customer_message: str = "",
+) -> dict[str, Any]:
+    now = datetime.now(timezone.utc).isoformat()
+    with get_conn() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO recovery_logs (
+                sku, item_name, quantity_added, previous_stock, new_stock, customer_message, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'approved', ?)
+            """,
+            (sku, item_name, quantity_added, previous_stock, new_stock, customer_message, now),
+        )
+        conn.commit()
+        return {
+            "id": cur.lastrowid,
+            "sku": sku,
+            "item_name": item_name,
+            "quantity_added": quantity_added,
+            "previous_stock": previous_stock,
+            "new_stock": new_stock,
+            "customer_message": customer_message,
+            "status": "approved",
+            "created_at": now,
+        }
+
+
+def get_recovery_logs(limit: int = 20) -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, sku, item_name, quantity_added, previous_stock, new_stock, customer_message, status, created_at
+            FROM recovery_logs
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 def reset_demo_data():
     with get_conn() as conn:
+        conn.execute("DELETE FROM recovery_logs")
         conn.execute("DELETE FROM invoices")
         conn.execute("DELETE FROM sales")
         conn.execute("DELETE FROM runs")
         conn.execute("DELETE FROM inventory")
+        conn.commit()
     init_db()
 
 

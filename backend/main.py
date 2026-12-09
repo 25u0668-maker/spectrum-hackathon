@@ -6,7 +6,6 @@ from pathlib import Path
 import sys
 import uuid
 
-# Allow importing `ai_engine` from the repository root
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -22,6 +21,8 @@ from db import (
     create_invoice,
     record_sale,
     restock_item,
+    log_recovery_action,
+    get_recovery_logs,
     reset_demo_data,
     get_recent_activity,
     get_dashboard_summary,
@@ -53,6 +54,12 @@ class InvoiceRequest(BaseModel):
 class RestockRequest(BaseModel):
     sku: str
     quantity: int = Field(..., gt=0)
+
+
+class ApproveRecoveryRequest(BaseModel):
+    sku: str
+    quantity: int = Field(..., gt=0)
+    customer_message: str | None = None
 
 
 @app.on_event("startup")
@@ -104,6 +111,32 @@ def build_agent_context(req_context: dict[str, Any], task: str) -> dict[str, Any
     return merged
 
 
+def build_customer_notifications(
+    low_stock: list[dict[str, Any]], invoices: list[dict[str, Any]]
+) -> list[dict[str, str]]:
+    if not low_stock:
+        return []
+    recent_customer = (
+        invoices[0].get("customer") or invoices[0].get("customer_name")
+        if invoices
+        else "Valued Customer"
+    )
+    drafts: list[dict[str, str]] = []
+    for item in low_stock:
+        sku = item.get("sku", "ITEM")
+        name = item.get("name") or item.get("item") or sku
+        stock = item.get("stock", item.get("quantity", 0))
+        drafts.append({
+            "sku": sku,
+            "customer": recent_customer,
+            "message": (
+                f"Hello {recent_customer}, {name} ({sku}) currently has {stock} unit(s) in stock "
+                f"with a supplier delay expected. We have prepared a priority restock plan and will confirm dispatch shortly."
+            ),
+        })
+    return drafts
+
+
 def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | None:
     try:
         from ai_engine.risk_agent import analyze_business_risks
@@ -123,6 +156,10 @@ def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | N
         usage_increase=float((context or {}).get("usage_increase", 15)),
     )
     recovery_out = generate_recovery_plan(risk_out)
+    customer_notifications = build_customer_notifications(
+        agent_ctx.get("low_stock_alerts", []),
+        agent_ctx.get("invoices", []),
+    )
 
     steps = [
         f"Risk Detection Agent found {risk_out.get('total_risks', 0)} risk(s) (level: {risk_out.get('risk_level', 'LOW')})",
@@ -137,6 +174,7 @@ def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | N
         "business_analyst": analyst_out,
         "simulation": sim_out,
         "recovery": recovery_out,
+        "customer_notifications": customer_notifications,
     }
 
     return {"steps": steps, "result": result}
@@ -155,6 +193,8 @@ def root():
             "/invoices",
             "/sales",
             "/restock",
+            "/approve-recovery",
+            "/recovery-logs",
             "/activity",
             "/run-agent",
             "/history",
@@ -233,7 +273,7 @@ def history():
 def get_single_run(run_id: str):
     run = get_run(run_id)
     if not run:
-        return {"error": "Run not found"}
+        raise HTTPException(status_code=404, detail="Run not found")
     return run
 
 
@@ -251,8 +291,10 @@ def invoices():
 def add_invoice(req: InvoiceRequest):
     inv = create_invoice(req.customer, req.sku, req.quantity)
     if not inv:
-        raise HTTPException(status_code=400, detail="Invalid SKU or insufficient stock")
-    record_sale(req.sku, req.quantity)
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid SKU or insufficient stock for requested quantity",
+        )
     return inv
 
 
@@ -262,6 +304,72 @@ def restock(req: RestockRequest):
     if not updated:
         raise HTTPException(status_code=404, detail="SKU not found")
     return updated
+
+
+@app.post("/approve-recovery")
+def approve_recovery(req: ApproveRecoveryRequest):
+    before_items = {item["sku"]: item for item in get_inventory()}
+    target = before_items.get(req.sku)
+    if not target:
+        raise HTTPException(status_code=404, detail="SKU not found")
+
+    prev_stock = int(target["stock"])
+    updated = restock_item(req.sku, req.quantity)
+    if not updated:
+        raise HTTPException(status_code=404, detail="SKU not found")
+
+    new_stock = int(updated["stock"])
+    msg = (
+        req.customer_message
+        or f"Restock approved for {req.sku} (+{req.quantity} units); customer notification queued."
+    )
+    recovery_entry = log_recovery_action(
+        sku=req.sku,
+        item_name=updated["name"],
+        quantity_added=req.quantity,
+        previous_stock=prev_stock,
+        new_stock=new_stock,
+        customer_message=msg,
+    )
+
+    run_id = str(uuid.uuid4())
+    summary = (
+        f"Approved recovery restock: +{req.quantity} units for {req.sku} "
+        f"({prev_stock} -> {new_stock})"
+    )
+    payload = {
+        "approved_sku": req.sku,
+        "restocked_quantity": req.quantity,
+        "previous_stock": prev_stock,
+        "new_stock": new_stock,
+        "updated_item": updated,
+        "recovery_log": recovery_entry,
+        "customer_message_sent": msg,
+    }
+    save_run(
+        run_id=run_id,
+        task=f"Approve Recovery ({req.sku})",
+        status="approved",
+        steps=[
+            f"Owner approved recovery action for {req.sku}",
+            f"Updated inventory stock {prev_stock} -> {new_stock} (+{req.quantity}) in SQLite",
+            "Recorded approved action in recovery_logs and runs",
+        ],
+        result=payload,
+    )
+    return {
+        "run_id": run_id,
+        "status": "approved",
+        "summary": summary,
+        "updated_item": updated,
+        "recovery_log": recovery_entry,
+        "customer_message_sent": msg,
+    }
+
+
+@app.get("/recovery-logs")
+def recovery_logs():
+    return get_recovery_logs()
 
 
 @app.post("/reset-demo")
