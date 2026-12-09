@@ -3,208 +3,425 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BizPilot 360 | Agentic AI for Small Business</title>
+  <title>STOCKIFY | Smart Inventory. Smarter Business.</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="layout">
-    <!-- Left Sidebar: Recent Runs History -->
-    <aside class="sidebar">
-      <div class="brand">
-        <h2>BizPilot 360</h2>
-        <span class="tag">SA03 • SME Copilot</span>
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-header">
+        <div class="brand-logo">📦</div>
+        <div class="brand-text">
+          <h2>STOCKIFY</h2>
+          <p>Smart Inventory.<br/>Smarter Business.</p>
+        </div>
       </div>
-      <div class="history-header">
-        <span>Recent Agent Runs</span>
-        <button id="clear-history" class="text-btn">Clear</button>
-      </div>
-      <ul id="history-list" class="history-list">
-        <li class="empty-history">No runs yet. Fill a workflow & run!</li>
-      </ul>
+
+      <nav class="nav-menu" id="nav-menu">
+        <button class="nav-item active" data-view="dashboard"><span>⊞</span> Dashboard</button>
+        <button class="nav-item" data-view="customers"><span>👥</span> Customers</button>
+        <button class="nav-item" data-view="suppliers"><span>🚚</span> Suppliers</button>
+        <button class="nav-item" data-view="products"><span>📦</span> Products</button>
+        <button class="nav-item" data-view="movements"><span>⇄</span> Stock Movements</button>
+        <button class="nav-item" data-view="invoices"><span>📄</span> Invoices</button>
+        <button class="nav-item" data-view="orders"><span>🛒</span> Purchase Orders</button>
+        <button class="nav-item" data-view="payments"><span>💳</span> Payments</button>
+        <button class="nav-item" data-view="accounts"><span>📖</span> Accounts</button>
+        <button class="nav-item" data-view="intelligence"><span>✨</span> AI Intelligence</button>
+        <button class="nav-item" data-view="agents"><span>🤖</span> AI Agents</button>
+        <button class="nav-item" data-view="recovery"><span>♻️</span> Recovery Centre</button>
+        <button class="nav-item" data-view="network"><span>🌐</span> Neighbourhood Network</button>
+      </nav>
     </aside>
 
-    <!-- Main Workspace -->
-    <main class="main-content">
+    <!-- Main Area -->
+    <div class="main-wrapper">
+      <!-- Top Bar -->
       <header class="topbar">
-        <div>
-          <h1>Operations Command Center</h1>
-          <p class="subtitle">Input your live business metrics & assign tasks to autonomous agents</p>
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="global-search" placeholder="Search products, customers, invoices..." />
         </div>
-        <span id="status-badge" class="badge offline">● Checking AI Engine...</span>
+        <div class="topbar-right">
+          <span id="backend-badge" class="status-pill offline">● Backend Offline</span>
+          <button class="icon-btn" id="notif-btn" title="Low Stock Alerts">🔔 <span class="badge-dot" id="alert-count">4</span></button>
+          <div class="user-pill"><span>👤</span> John Doe</div>
+        </div>
       </header>
 
-      <!-- 1. Editable Live Business Inputs (KPI Strip) -->
-      <section class="kpi-grid">
-        <div class="kpi-card">
-          <label class="kpi-label" for="kpi-revenue">Today's Revenue (₹)</label>
-          <input type="number" id="kpi-revenue" class="kpi-input" placeholder="e.g., 24850" />
-          <span class="kpi-hint">Sent as live context to agent</span>
-        </div>
-        <div class="kpi-card">
-          <label class="kpi-label" for="kpi-expenses">Today's Expenses (₹)</label>
-          <input type="number" id="kpi-expenses" class="kpi-input" placeholder="e.g., 14200" />
-          <span class="kpi-hint">Used for profit & margin analysis</span>
-        </div>
-        <div class="kpi-card">
-          <label class="kpi-label" for="kpi-business-name">Business Name & Type</label>
-          <input type="text" id="kpi-business-name" class="kpi-input text" placeholder="e.g., Sunrise Retail Store" />
-          <span class="kpi-hint">Personalizes emails & drafts</span>
-        </div>
-      </section>
-
-      <!-- 2. Interactive Feature Input Panel -->
-      <section class="card">
-        <div class="card-head">
-          <h2>Select Workflow & Enter Details</h2>
-          <div class="tabs" role="tablist">
-            <button type="button" class="tab active" data-mode="inventory">📦 Inventory Restock</button>
-            <button type="button" class="tab" data-mode="invoice">💸 Invoice Chaser</button>
-            <button type="button" class="tab" data-mode="profit">📊 Profit & Cost Audit</button>
-            <button type="button" class="tab" data-mode="promo">📣 Customer Promo</button>
-            <button type="button" class="tab" data-mode="custom">✍️ Custom Task</button>
+      <!-- VIEW 1: DASHBOARD -->
+      <main class="content view-section" id="view-dashboard">
+        <div class="page-head">
+          <div>
+            <span class="workspace-tag">● STOCKIFY WORKSPACE</span>
+            <h1>Business Overview</h1>
+            <p class="muted">Here's what's happening with your business today.</p>
           </div>
+          <div class="date-pill">📅 9 Dec 2026 <span class="tag-chip">Live Data</span></div>
         </div>
 
-        <!-- Dynamic Input Fields per Feature -->
-        <form id="agent-form">
-          <!-- Mode 1: Inventory -->
-          <div id="fields-inventory" class="mode-fields">
-            <div class="form-grid">
-              <div class="field">
-                <label for="inv-item">Low-Stock Item Name *</label>
-                <input type="text" id="inv-item" placeholder="e.g., Arabica Coffee Beans 1kg" />
-              </div>
-              <div class="field">
-                <label for="inv-qty">Current Stock Left *</label>
-                <input type="number" id="inv-qty" placeholder="e.g., 4" />
-              </div>
-              <div class="field">
-                <label for="inv-reorder">Reorder Quantity Needed *</label>
-                <input type="number" id="inv-reorder" placeholder="e.g., 25" />
-              </div>
-              <div class="field">
-                <label for="inv-supplier">Supplier Name / Email</label>
-                <input type="text" id="inv-supplier" placeholder="e.g., Coorg Roasters (orders@coorg.in)" />
-              </div>
+        <!-- 4 KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Total Sales</span><span class="kpi-icon">₹</span></div>
+            <div class="kpi-num" id="kpi-sales">₹28,50,000</div>
+            <div class="kpi-sub"><span class="pill green">+14.9% MoM</span> Past 6 complete months</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Inventory Value</span><span class="kpi-icon">📚</span></div>
+            <div class="kpi-num" id="kpi-inv-val">₹12,80,000</div>
+            <div class="kpi-sub"><span class="pill green">+5.2% MoM</span> Live stock valuation</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Low Stock Items</span><span class="kpi-icon warn">!</span></div>
+            <div class="kpi-num" id="kpi-low-stock">04</div>
+            <div class="kpi-sub"><span class="pill amber" id="kpi-low-pct">3.2% of SKUs</span> At or below minimum</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Total Products</span><span class="kpi-icon">📦</span></div>
+            <div class="kpi-num" id="kpi-total-prod">07</div>
+            <div class="kpi-sub"><span class="pill green">+3.3% MoM</span> Catalog SKUs</div>
+          </div>
+        </div>
+
+        <!-- Sales Performance Chart -->
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Sales Performance</h2>
+              <p class="muted">Revenue and purchase trends in INR</p>
+            </div>
+            <div class="seg-control" id="chart-range">
+              <button class="seg-btn" data-range="daily">Daily</button>
+              <button class="seg-btn" data-range="weekly">Weekly</button>
+              <button class="seg-btn active" data-range="monthly">Monthly</button>
             </div>
           </div>
+          <div class="chart-metric">
+            <strong id="chart-total">₹28,50,000</strong>
+            <span class="pill green">↗ 14.9%</span>
+            <span class="muted">Latest period vs. previous</span>
+          </div>
+          <div class="legend">
+            <span><i class="dot green"></i> Sales</span>
+            <span><i class="dot gray"></i> Purchases</span>
+          </div>
+          <svg id="sales-svg" viewBox="0 0 760 220" class="sales-chart"></svg>
+        </section>
 
-          <!-- Mode 2: Overdue Invoice -->
-          <div id="fields-invoice" class="mode-fields hidden">
-            <div class="form-grid">
-              <div class="field">
-                <label for="bill-client">Customer / Client Name *</label>
-                <input type="text" id="bill-client" placeholder="e.g., Sharma Traders" />
+        <!-- Inventory Overview + Low Stock Alerts -->
+        <div class="two-col">
+          <section class="panel">
+            <h2>Inventory Overview</h2>
+            <p class="muted">Share of inventory by category</p>
+            <div class="donut-wrap">
+              <div class="donut-ring" id="donut-ring">
+                <div class="donut-hole">
+                  <strong id="donut-val">₹12,80,000</strong>
+                  <span>Stock value</span>
+                </div>
               </div>
-              <div class="field">
-                <label for="bill-amount">Pending Amount (₹) *</label>
-                <input type="number" id="bill-amount" placeholder="e.g., 8200" />
+              <ul class="cat-list" id="cat-list"></ul>
+            </div>
+            <div id="quick-stock-list" class="mini-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Low Stock Alerts</h2>
+                <p class="muted">Products that need replenishment</p>
               </div>
-              <div class="field">
-                <label for="bill-days">Days Overdue *</label>
-                <input type="number" id="bill-days" placeholder="e.g., 12" />
-              </div>
-              <div class="field">
-                <label for="bill-tone">Reminder Tone</label>
-                <select id="bill-tone">
-                  <option value="Polite & Friendly">Polite & Friendly</option>
-                  <option value="Firm Follow-up">Firm Follow-up</option>
-                  <option value="Final Notice">Final Notice</option>
-                </select>
-              </div>
+              <span class="pill amber" id="low-badge">! 4 items</span>
+            </div>
+            <div id="low-stock-list" class="alert-list"></div>
+            <div class="panel-links">
+              <button class="link-btn" data-jump="orders">Auto-Draft Purchase Order →</button>
+              <button class="link-btn" data-jump="products">Open product catalog →</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- Recent Transactions -->
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Recent Transactions</h2>
+              <p class="muted">Customer invoices and payment status</p>
+            </div>
+            <button class="link-btn" data-jump="payments">Open payments →</button>
+          </div>
+          <div id="dash-tx-list" class="tx-list"></div>
+        </section>
+
+        <!-- AI Business Insights -->
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>✨ AI Business Insights</h2>
+              <p class="muted">Live forecasts and agent recommendations</p>
+            </div>
+            <button class="link-btn" data-jump="agents">Launch AI Agents →</button>
+          </div>
+          <div class="insights-grid" id="insights-grid">
+            <div class="insight-card">
+              <h4>📦 Stock Prediction</h4>
+              <p id="insight-stock">Basmati Rice (5 kg) may run out in 3 days at current velocity.</p>
+            </div>
+            <div class="insight-card">
+              <h4>📈 Sales Forecast</h4>
+              <p>Expected sales to increase by 15% this week based on repeat orders.</p>
+            </div>
+            <div class="insight-card">
+              <h4>💡 Smart Recommendation</h4>
+              <p>Reorder low-stock staples & send payment nudge to Patel Provision.</p>
             </div>
           </div>
+        </section>
+      </main>
 
-          <!-- Mode 3: Profit & Cost Audit -->
-          <div id="fields-profit" class="mode-fields hidden">
-            <div class="form-grid">
-              <div class="field">
-                <label for="prof-period">Time Period *</label>
-                <select id="prof-period">
-                  <option value="Today">Today</option>
-                  <option value="This Week">This Week</option>
-                  <option value="This Month">This Month</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="prof-top-expense">Biggest Expense Category *</label>
-                <input type="text" id="prof-top-expense" placeholder="e.g., Packaging & Delivery (₹6,500)" />
-              </div>
-              <div class="field full">
-                <label for="prof-goal">Financial Goal / Question *</label>
-                <input type="text" id="prof-goal" placeholder="e.g., Improve net margin by 8% without raising prices" />
-              </div>
-            </div>
+      <!-- VIEW 2: CUSTOMERS (Input + Table) -->
+      <main class="content view-section hidden" id="view-customers">
+        <h1>Customers</h1>
+        <p class="muted">Add customers and track credit balances</p>
+        <form class="panel input-form" id="form-customers">
+          <div class="form-grid">
+            <input type="text" id="cust-name" placeholder="Customer / Store Name *" required />
+            <input type="text" id="cust-phone" placeholder="Phone / WhatsApp *" required />
+            <input type="text" id="cust-city" placeholder="City / Area" />
+            <input type="number" id="cust-due" placeholder="Pending Balance (₹)" value="0" />
           </div>
-
-          <!-- Mode 4: Customer Promo -->
-          <div id="fields-promo" class="mode-fields hidden">
-            <div class="form-grid">
-              <div class="field">
-                <label for="promo-product">Product / Service to Promote *</label>
-                <input type="text" id="promo-product" placeholder="e.g., Organic Skincare Combo" />
-              </div>
-              <div class="field">
-                <label for="promo-offer">Discount / Offer Details *</label>
-                <input type="text" id="promo-offer" placeholder="e.g., Flat 20% off this weekend" />
-              </div>
-              <div class="field">
-                <label for="promo-channel">Target Channel</label>
-                <select id="promo-channel">
-                  <option value="WhatsApp Broadcast">WhatsApp Broadcast</option>
-                  <option value="Instagram Caption">Instagram Caption</option>
-                  <option value="SMS / Email">SMS / Email</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="promo-audience">Target Audience</label>
-                <input type="text" id="promo-audience" placeholder="e.g., Repeat weekend buyers" />
-              </div>
-            </div>
-          </div>
-
-          <!-- Mode 5: Custom Task -->
-          <div id="fields-custom" class="mode-fields hidden">
-            <div class="field">
-              <label for="custom-task">Custom Business Instruction *</label>
-              <textarea id="custom-task" rows="3" placeholder="Enter any specific business problem, numbers, or instructions..."></textarea>
-            </div>
-          </div>
-
-          <!-- Optional Extra Notes for Any Mode -->
-          <div class="field" style="margin-top: 0.85rem;">
-            <label for="extra-notes">Additional Instructions / Constraints (Optional)</label>
-            <input type="text" id="extra-notes" placeholder="e.g., Keep message under 60 words, include UPI payment link..." />
-          </div>
-
-          <button type="submit" id="run-btn" class="primary-btn">Run Autonomous Agent</button>
+          <button type="submit" class="primary-btn">+ Add Customer</button>
         </form>
-      </section>
+        <section class="panel"><table class="data-table"><thead><tr><th>Name</th><th>Phone</th><th>Area</th><th>Pending Due</th></tr></thead><tbody id="tbody-customers"></tbody></table></section>
+      </main>
 
-      <!-- 3 & 4. Agent Reasoning Timeline + Actionable Output -->
-      <section id="output-section" class="card hidden">
-        <div class="output-header">
-          <h2>Agent Execution Pipeline</h2>
-          <span class="run-meta">Run ID: <code id="run-id"></code> • Status: <strong id="run-status"></strong></span>
-        </div>
-
-        <div id="steps-list" class="steps-timeline"></div>
-
-        <div class="result-box">
-          <div class="result-head">
-            <h3>Executive Summary & Generated Action</h3>
-            <button type="button" id="copy-btn" class="copy-btn">Copy Output</button>
+      <!-- VIEW 3: SUPPLIERS (Input + Table) -->
+      <main class="content view-section hidden" id="view-suppliers">
+        <h1>Suppliers</h1>
+        <p class="muted">Manage wholesale vendors & lead times</p>
+        <form class="panel input-form" id="form-suppliers">
+          <div class="form-grid">
+            <input type="text" id="sup-name" placeholder="Supplier Company Name *" required />
+            <input type="text" id="sup-cat" placeholder="Category (e.g., Pantry Staples) *" required />
+            <input type="text" id="sup-contact" placeholder="Email or Phone *" required />
+            <input type="number" id="sup-days" placeholder="Delivery Lead Time (Days)" value="2" />
           </div>
-          <textarea id="result-summary" rows="8" class="editable-output"></textarea>
+          <button type="submit" class="primary-btn">+ Add Supplier</button>
+        </form>
+        <section class="panel"><table class="data-table"><thead><tr><th>Supplier</th><th>Category</th><th>Contact</th><th>Lead Time</th></tr></thead><tbody id="tbody-suppliers"></tbody></table></section>
+      </main>
 
-          <!-- Human-in-the-Loop Approval Bar -->
-          <div class="approval-bar">
-            <span id="approval-status" class="approval-badge pending">⏳ Awaiting Owner Approval</span>
-            <button type="button" id="approve-btn" class="approve-btn">✅ Approve & Dispatch Action</button>
+      <!-- VIEW 4: PRODUCTS (Input + Table) -->
+      <main class="content view-section hidden" id="view-products">
+        <h1>Products Catalog</h1>
+        <p class="muted">Add SKUs, pricing, and minimum stock thresholds</p>
+        <form class="panel input-form" id="form-products">
+          <div class="form-grid">
+            <input type="text" id="prod-name" placeholder="Product Name (e.g., Basmati Rice · 5 kg) *" required />
+            <select id="prod-cat">
+              <option value="Pantry staples">Pantry staples</option>
+              <option value="Household">Household</option>
+              <option value="Beverages">Beverages</option>
+              <option value="Fresh & dairy">Fresh & dairy</option>
+              <option value="Other">Other</option>
+            </select>
+            <input type="number" id="prod-price" placeholder="Unit Price (₹) *" required />
+            <input type="number" id="prod-stock" placeholder="Available Stock *" required />
+            <input type="number" id="prod-min" placeholder="Minimum Stock Alert *" required />
           </div>
-        </div>
-      </section>
-    </main>
+          <button type="submit" class="primary-btn">+ Add Product SKU</button>
+        </form>
+        <section class="panel"><table class="data-table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock / Min</th><th>Status</th></tr></thead><tbody id="tbody-products"></tbody></table></section>
+      </main>
+
+      <!-- VIEW 5: STOCK MOVEMENTS (Input + Log) -->
+      <main class="content view-section hidden" id="view-movements">
+        <h1>Stock Movements</h1>
+        <p class="muted">Record incoming restocks or outgoing dispatches</p>
+        <form class="panel input-form" id="form-movements">
+          <div class="form-grid">
+            <select id="mov-product"></select>
+            <select id="mov-type">
+              <option value="IN">Stock IN (+ Restock)</option>
+              <option value="OUT">Stock OUT (- Sale/Dispatch)</option>
+            </select>
+            <input type="number" id="mov-qty" placeholder="Quantity *" required min="1" />
+            <input type="text" id="mov-note" placeholder="Reference / Reason (e.g., PO-204)" />
+          </div>
+          <button type="submit" class="primary-btn">Record Stock Movement</button>
+        </form>
+        <section class="panel"><table class="data-table"><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Qty</th><th>Note</th></tr></thead><tbody id="tbody-movements"></tbody></table></section>
+      </main>
+
+      <!-- VIEW 6: INVOICES (Input + Table) -->
+      <main class="content view-section hidden" id="view-invoices">
+        <h1>Invoices</h1>
+        <p class="muted">Create customer invoices and track payment status</p>
+        <form class="panel input-form" id="form-invoices">
+          <div class="form-grid">
+            <input type="text" id="inv-client" placeholder="Customer Name (e.g., Aarav Retail) *" required />
+            <input type="number" id="inv-amount" placeholder="Invoice Amount (₹) *" required />
+            <select id="inv-status">
+              <option value="Paid">Paid</option>
+              <option value="Pending">Pending</option>
+              <option value="Overdue">Overdue</option>
+            </select>
+            <input type="text" id="inv-items" placeholder="Items Summary (e.g., 10x Rice, 5x Oil)" />
+          </div>
+          <button type="submit" class="primary-btn">+ Generate Invoice</button>
+        </form>
+        <section class="panel"><table class="data-table"><thead><tr><th>Invoice ID</th><th>Customer</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody id="tbody-invoices"></tbody></table></section>
+      </main>
+
+      <!-- VIEW 7: PURCHASE ORDERS (Input + Table) -->
+      <main class="content view-section hidden" id="view-orders">
+        <h1>Purchase Orders</h1>
+        <p class="muted">Create supplier restock orders manually or via AI Agent</p>
+        <form class="panel input-form" id="form-orders">
+          <div class="form-grid">
+            <input type="text" id="po-supplier" placeholder="Supplier Name *" required />
+            <input type="text" id="po-item" placeholder="Item & Quantity (e.g., Basmati Rice x 50) *" required />
+            <input type="number" id="po-cost" placeholder="Estimated Cost (₹) *" required />
+          </div>
+          <button type="submit" class="primary-btn">+ Create Purchase Order</button>
+        </form>
+        <section class="panel"><table class="data-table"><thead><tr><th>PO #</th><th>Supplier</th><th>Items</th><th>Cost</th><th>Status</th></tr></thead><tbody id="tbody-orders"></tbody></table></section>
+      </main>
+
+      <!-- VIEW 8: PAYMENTS (Input + Table) -->
+      <main class="content view-section hidden" id="view-payments">
+        <h1>Payments</h1>
+        <p class="muted">Log incoming customer payments or outgoing supplier settlements</p>
+        <form class="panel input-form" id="form-payments">
+          <div class="form-grid">
+            <input type="text" id="pay-party" placeholder="Customer / Supplier Name *" required />
+            <input type="number" id="pay-amount" placeholder="Amount (₹) *" required />
+            <select id="pay-mode">
+              <option value="UPI">UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cash">Cash</option>
+            </select>
+            <select id="pay-dir">
+              <option value="Received">Received (+)</option>
+              <option value="Paid Out">Paid Out (-)</option>
+            </select>
+          </div>
+          <button type="submit" class="primary-btn">+ Record Payment</button>
+        </form>
+        <section class="panel"><table class="data-table"><thead><tr><th>Party</th><th>Mode</th><th>Direction</th><th>Amount</th></tr></thead><tbody id="tbody-payments"></tbody></table></section>
+      </main>
+
+      <!-- VIEW 9: ACCOUNTS (Input + Ledger) -->
+      <main class="content view-section hidden" id="view-accounts">
+        <h1>Accounts & Expense Ledger</h1>
+        <p class="muted">Track operating expenses, taxes, and net cashflow</p>
+        <form class="panel input-form" id="form-accounts">
+          <div class="form-grid">
+            <input type="text" id="acc-title" placeholder="Expense / Entry Description *" required />
+            <select id="acc-cat">
+              <option value="Inventory Purchase">Inventory Purchase</option>
+              <option value="Logistics & Delivery">Logistics & Delivery</option>
+              <option value="Rent & Utilities">Rent & Utilities</option>
+              <option value="Staff & Ops">Staff & Ops</option>
+            </select>
+            <input type="number" id="acc-amount" placeholder="Amount (₹) *" required />
+          </div>
+          <button type="submit" class="primary-btn">+ Add Ledger Entry</button>
+        </form>
+        <section class="panel"><table class="data-table"><thead><tr><th>Description</th><th>Category</th><th>Amount</th></tr></thead><tbody id="tbody-accounts"></tbody></table></section>
+      </main>
+
+      <!-- VIEW 10: AI INTELLIGENCE (Input Forecasting) -->
+      <main class="content view-section hidden" id="view-intelligence">
+        <h1>AI Intelligence & Forecasting</h1>
+        <p class="muted">Run demand predictions and what-if revenue simulations on your live data</p>
+        <form class="panel input-form" id="form-intelligence">
+          <div class="form-grid">
+            <select id="intel-type">
+              <option value="Demand Forecast">7-Day Stockout & Demand Forecast</option>
+              <option value="Margin Optimizer">Profit Margin & Pricing Audit</option>
+              <option value="Cashflow Risk">Overdue Invoice Risk Analysis</option>
+            </select>
+            <input type="text" id="intel-param" placeholder="Target Product or Goal (e.g., Basmati Rice / +15% margin)" required />
+          </div>
+          <button type="submit" class="primary-btn">✨ Generate AI Forecast</button>
+        </form>
+        <section class="panel hidden" id="intel-output">
+          <h3>AI Intelligence Report</h3>
+          <pre id="intel-result" class="code-out"></pre>
+        </section>
+      </main>
+
+      <!-- VIEW 11: AI AGENTS (Autonomous Multi-Agent Console) -->
+      <main class="content view-section hidden" id="view-agents">
+        <h1>🤖 Autonomous AI Agents</h1>
+        <p class="muted">Assign multi-step tasks to Stockify's Planner, Inventory, and Finance Agents</p>
+        <form class="panel input-form" id="form-agents">
+          <div class="chip-row">
+            <button type="button" class="chip" data-task="Audit all low-stock items and draft supplier purchase orders">📦 Auto-Restock Low Items</button>
+            <button type="button" class="chip" data-task="Draft WhatsApp reminders for all Pending and Overdue invoices">💸 Chase Overdue Invoices</button>
+            <button type="button" class="chip" data-task="Analyze current sales, inventory value, and top expenses for weekly profit plan">📊 Weekly Profit Plan</button>
+          </div>
+          <textarea id="agent-task" rows="3" placeholder="Enter custom instructions for the autonomous agent..." required></textarea>
+          <button type="submit" class="primary-btn" id="agent-run-btn">Run Autonomous Agent</button>
+        </form>
+
+        <section class="panel hidden" id="agent-pipeline">
+          <div class="panel-head">
+            <h3>Agent Execution Pipeline</h3>
+            <span class="muted">Run ID: <code id="run-id"></code></span>
+          </div>
+          <div id="agent-steps" class="steps-list"></div>
+          <textarea id="agent-summary" rows="7" class="editable-out"></textarea>
+          <div class="approval-row">
+            <span id="approval-badge" class="pill amber">⏳ Awaiting Owner Approval</span>
+            <div>
+              <button type="button" class="seg-btn" id="copy-agent-btn">Copy</button>
+              <button type="button" class="primary-btn" id="approve-agent-btn">✅ Approve & Dispatch</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- VIEW 12: RECOVERY CENTRE (Dead Stock & Overdue Recovery) -->
+      <main class="content view-section hidden" id="view-recovery">
+        <h1>♻️ Recovery Centre</h1>
+        <p class="muted">Recover cash from overdue invoices, damaged goods, or slow-moving stock</p>
+        <form class="panel input-form" id="form-recovery">
+          <div class="form-grid">
+            <select id="rec-type">
+              <option value="Overdue Invoice Recovery">Overdue Invoice Recovery</option>
+              <option value="Slow-Moving Stock Clearance">Slow-Moving Stock Clearance</option>
+              <option value="Supplier Return / Claim">Supplier Return / Claim</option>
+            </select>
+            <input type="text" id="rec-target" placeholder="Customer / Product Name (e.g., Patel Provision) *" required />
+            <input type="number" id="rec-value" placeholder="At-Risk Value (₹) *" required />
+          </div>
+          <button type="submit" class="primary-btn">+ Log Recovery Case</button>
+        </form>
+        <section class="panel"><table class="data-table"><thead><tr><th>Type</th><th>Target</th><th>At-Risk Value</th><th>Recovery Action</th></tr></thead><tbody id="tbody-recovery"></tbody></table></section>
+      </main>
+
+      <!-- VIEW 13: NEIGHBOURHOOD NETWORK (B2B Local Store Stock Sharing) -->
+      <main class="content view-section hidden" id="view-network">
+        <h1>🌐 Neighbourhood Network</h1>
+        <p class="muted">Request urgent stock transfers or share surplus inventory with nearby SME stores</p>
+        <form class="panel input-form" id="form-network">
+          <div class="form-grid">
+            <input type="text" id="net-store" placeholder="Partner Store Name (e.g., Sri Lakshmi Mart) *" required />
+            <select id="net-action">
+              <option value="Request Stock">Request Urgent Stock</option>
+              <option value="Offer Surplus">Offer Surplus Stock</option>
+            </select>
+            <input type="text" id="net-item" placeholder="Item & Qty (e.g., Sunflower Oil 1L x 15) *" required />
+          </div>
+          <button type="submit" class="primary-btn">+ Broadcast to Network</button>
+        </form>
+        <section class="panel"><table class="data-table"><thead><tr><th>Partner Store</th><th>Type</th><th>Item & Qty</th><th>Status</th></tr></thead><tbody id="tbody-network"></tbody></table></section>
+      </main>
+    </div>
   </div>
   <script src="app.js"></script>
 </body>
