@@ -19,7 +19,7 @@
         <button id="clear-history" class="text-btn">Clear</button>
       </div>
       <ul id="history-list" class="history-list">
-        <li class="empty-history">No runs yet. Try a playbook!</li>
+        <li class="empty-history">No runs yet. Fill a workflow & run!</li>
       </ul>
     </aside>
 
@@ -28,51 +28,157 @@
       <header class="topbar">
         <div>
           <h1>Operations Command Center</h1>
-          <p class="subtitle">Autonomous multi-agent execution for small businesses</p>
+          <p class="subtitle">Input your live business metrics & assign tasks to autonomous agents</p>
         </div>
         <span id="status-badge" class="badge offline">● Checking AI Engine...</span>
       </header>
 
-      <!-- 1. Business Overview KPIs -->
+      <!-- 1. Editable Live Business Inputs (KPI Strip) -->
       <section class="kpi-grid">
         <div class="kpi-card">
-          <span class="kpi-label">Today's Revenue</span>
-          <strong class="kpi-value">₹24,850</strong>
-          <span class="kpi-trend up">+12% vs yesterday</span>
+          <label class="kpi-label" for="kpi-revenue">Today's Revenue (₹)</label>
+          <input type="number" id="kpi-revenue" class="kpi-input" placeholder="e.g., 24850" />
+          <span class="kpi-hint">Sent as live context to agent</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">Low Stock Alerts</span>
-          <strong class="kpi-value">3 Items</strong>
-          <span class="kpi-trend warn">Reorder pending</span>
+          <label class="kpi-label" for="kpi-expenses">Today's Expenses (₹)</label>
+          <input type="number" id="kpi-expenses" class="kpi-input" placeholder="e.g., 14200" />
+          <span class="kpi-hint">Used for profit & margin analysis</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">Overdue Invoices</span>
-          <strong class="kpi-value">₹8,200</strong>
-          <span class="kpi-trend">2 clients pending</span>
+          <label class="kpi-label" for="kpi-business-name">Business Name & Type</label>
+          <input type="text" id="kpi-business-name" class="kpi-input text" placeholder="e.g., Sunrise Retail Store" />
+          <span class="kpi-hint">Personalizes emails & drafts</span>
         </div>
       </section>
 
-      <!-- 2. Task & Playbook Trigger Panel -->
+      <!-- 2. Interactive Feature Input Panel -->
       <section class="card">
         <div class="card-head">
-          <h2>Assign Business Goal</h2>
-          <select id="domain-select" aria-label="Business Domain">
-            <option value="general">Domain: All Operations</option>
-            <option value="inventory">Domain: Inventory & Suppliers</option>
-            <option value="finance">Domain: Invoices & Cashflow</option>
-            <option value="marketing">Domain: Customer Follow-ups</option>
-          </select>
+          <h2>Select Workflow & Enter Details</h2>
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab active" data-mode="inventory">📦 Inventory Restock</button>
+            <button type="button" class="tab" data-mode="invoice">💸 Invoice Chaser</button>
+            <button type="button" class="tab" data-mode="profit">📊 Profit & Cost Audit</button>
+            <button type="button" class="tab" data-mode="promo">📣 Customer Promo</button>
+            <button type="button" class="tab" data-mode="custom">✍️ Custom Task</button>
+          </div>
         </div>
 
-        <div class="quick-actions">
-          <button type="button" class="chip" data-domain="inventory" data-task="Audit low-stock inventory and draft purchase orders for suppliers">📦 Restock Low Inventory</button>
-          <button type="button" class="chip" data-domain="finance" data-task="Analyze today's sales and expenses, then summarize net profit">📊 Daily Profit Report</button>
-          <button type="button" class="chip" data-domain="finance" data-task="Find overdue customer invoices and draft polite payment reminders">💸 Chase Overdue Invoices</button>
-          <button type="button" class="chip" data-domain="marketing" data-task="Create a weekend promotional offer message for repeat customers">📣 Weekend Promo Draft</button>
-        </div>
+        <!-- Dynamic Input Fields per Feature -->
+        <form id="agent-form">
+          <!-- Mode 1: Inventory -->
+          <div id="fields-inventory" class="mode-fields">
+            <div class="form-grid">
+              <div class="field">
+                <label for="inv-item">Low-Stock Item Name *</label>
+                <input type="text" id="inv-item" placeholder="e.g., Arabica Coffee Beans 1kg" />
+              </div>
+              <div class="field">
+                <label for="inv-qty">Current Stock Left *</label>
+                <input type="number" id="inv-qty" placeholder="e.g., 4" />
+              </div>
+              <div class="field">
+                <label for="inv-reorder">Reorder Quantity Needed *</label>
+                <input type="number" id="inv-reorder" placeholder="e.g., 25" />
+              </div>
+              <div class="field">
+                <label for="inv-supplier">Supplier Name / Email</label>
+                <input type="text" id="inv-supplier" placeholder="e.g., Coorg Roasters (orders@coorg.in)" />
+              </div>
+            </div>
+          </div>
 
-        <textarea id="task-input" rows="3" placeholder="Describe any business task for the autonomous agent..."></textarea>
-        <button id="run-btn" class="primary-btn">Run Autonomous Agent</button>
+          <!-- Mode 2: Overdue Invoice -->
+          <div id="fields-invoice" class="mode-fields hidden">
+            <div class="form-grid">
+              <div class="field">
+                <label for="bill-client">Customer / Client Name *</label>
+                <input type="text" id="bill-client" placeholder="e.g., Sharma Traders" />
+              </div>
+              <div class="field">
+                <label for="bill-amount">Pending Amount (₹) *</label>
+                <input type="number" id="bill-amount" placeholder="e.g., 8200" />
+              </div>
+              <div class="field">
+                <label for="bill-days">Days Overdue *</label>
+                <input type="number" id="bill-days" placeholder="e.g., 12" />
+              </div>
+              <div class="field">
+                <label for="bill-tone">Reminder Tone</label>
+                <select id="bill-tone">
+                  <option value="Polite & Friendly">Polite & Friendly</option>
+                  <option value="Firm Follow-up">Firm Follow-up</option>
+                  <option value="Final Notice">Final Notice</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 3: Profit & Cost Audit -->
+          <div id="fields-profit" class="mode-fields hidden">
+            <div class="form-grid">
+              <div class="field">
+                <label for="prof-period">Time Period *</label>
+                <select id="prof-period">
+                  <option value="Today">Today</option>
+                  <option value="This Week">This Week</option>
+                  <option value="This Month">This Month</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="prof-top-expense">Biggest Expense Category *</label>
+                <input type="text" id="prof-top-expense" placeholder="e.g., Packaging & Delivery (₹6,500)" />
+              </div>
+              <div class="field full">
+                <label for="prof-goal">Financial Goal / Question *</label>
+                <input type="text" id="prof-goal" placeholder="e.g., Improve net margin by 8% without raising prices" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 4: Customer Promo -->
+          <div id="fields-promo" class="mode-fields hidden">
+            <div class="form-grid">
+              <div class="field">
+                <label for="promo-product">Product / Service to Promote *</label>
+                <input type="text" id="promo-product" placeholder="e.g., Organic Skincare Combo" />
+              </div>
+              <div class="field">
+                <label for="promo-offer">Discount / Offer Details *</label>
+                <input type="text" id="promo-offer" placeholder="e.g., Flat 20% off this weekend" />
+              </div>
+              <div class="field">
+                <label for="promo-channel">Target Channel</label>
+                <select id="promo-channel">
+                  <option value="WhatsApp Broadcast">WhatsApp Broadcast</option>
+                  <option value="Instagram Caption">Instagram Caption</option>
+                  <option value="SMS / Email">SMS / Email</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="promo-audience">Target Audience</label>
+                <input type="text" id="promo-audience" placeholder="e.g., Repeat weekend buyers" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 5: Custom Task -->
+          <div id="fields-custom" class="mode-fields hidden">
+            <div class="field">
+              <label for="custom-task">Custom Business Instruction *</label>
+              <textarea id="custom-task" rows="3" placeholder="Enter any specific business problem, numbers, or instructions..."></textarea>
+            </div>
+          </div>
+
+          <!-- Optional Extra Notes for Any Mode -->
+          <div class="field" style="margin-top: 0.85rem;">
+            <label for="extra-notes">Additional Instructions / Constraints (Optional)</label>
+            <input type="text" id="extra-notes" placeholder="e.g., Keep message under 60 words, include UPI payment link..." />
+          </div>
+
+          <button type="submit" id="run-btn" class="primary-btn">Run Autonomous Agent</button>
+        </form>
       </section>
 
       <!-- 3 & 4. Agent Reasoning Timeline + Actionable Output -->
@@ -86,8 +192,8 @@
 
         <div class="result-box">
           <div class="result-head">
-            <h3>Executive Summary & Action Output</h3>
-            <button id="copy-btn" class="copy-btn">Copy Output</button>
+            <h3>Executive Summary & Generated Action</h3>
+            <button type="button" id="copy-btn" class="copy-btn">Copy Output</button>
           </div>
           <p id="result-summary"></p>
         </div>
