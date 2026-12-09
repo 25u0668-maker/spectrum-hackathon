@@ -62,77 +62,56 @@ function saveState() {
 }
 
 // =========================================================
-// 1. SALES PERFORMANCE GRAPH (HTML5 CANVAS - 100% VISIBLE)
+// 1. INTERACTIVE USER-INPUT SALES PERFORMANCE GRAPH
 // =========================================================
-const chartData = {
+const defaultChartData = {
   daily: {
-    total: "₹1,62,600",
-    growth: "↗ 8.4%",
-    sub: "Latest day vs. previous",
-    yLabels: ["₹0", "₹10K", "₹20K", "₹30K", "₹40K"],
-    maxVal: 40,
-    unit: "K",
     labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-    sales: [22.0, 25.5, 24.0, 29.5, 28.0, 33.6],
-    purch: [14.0, 15.2, 14.8, 17.0, 16.2, 19.0]
+    sales: [22000, 25500, 24000, 29500, 28000, 33600],
+    purch: [14000, 15200, 14800, 17000, 16200, 19000]
   },
   weekly: {
-    total: "₹8,46,900",
-    growth: "↗ 11.2%",
-    sub: "Latest week vs. previous",
-    yLabels: ["₹0", "₹50K", "₹1L", "₹1.5L", "₹2L"],
-    maxVal: 200,
-    unit: "K",
     labels: ["W1", "W2", "W3", "W4", "W5", "W6"],
-    sales: [120, 132, 138, 135, 152, 169.9],
-    purch: [78, 82, 85, 84, 92, 102]
+    sales: [120000, 132000, 138000, 135000, 152000, 169900],
+    purch: [78000, 82000, 85000, 84000, 92000, 102000]
   },
   monthly: {
-    total: "₹28,50,000",
-    growth: "↗ 14.9%",
-    sub: "Latest month vs. previous",
-    yLabels: ["₹0", "₹1.5L", "₹3L", "₹4.5L", "₹6L"],
-    maxVal: 6.0,
-    unit: "L",
     labels: ["Jun", "Jul", "Aug", "Sept", "Oct", "Nov"],
-    sales: [4.2, 3.9, 4.8, 4.55, 5.1, 5.95],
-    purch: [2.8, 2.8, 2.95, 3.15, 3.25, 3.85]
+    sales: [420000, 390000, 480000, 455000, 510000, 595000],
+    purch: [280000, 280000, 295000, 315000, 325000, 385000]
   }
 };
 
+let chartData = JSON.parse(localStorage.getItem("stockify_chart_v1")) || JSON.parse(JSON.stringify(defaultChartData));
 let currentRange = "monthly";
+
+function formatINRShort(num) {
+  if (num >= 100000) return `₹${(num / 100000).toFixed(num % 100000 === 0 ? 0 : 1)}L`;
+  if (num >= 1000) return `₹${Math.round(num / 1000)}K`;
+  return `₹${num}`;
+}
 
 function drawSalesChart(range = currentRange, hoverIdx = -1) {
   currentRange = range;
   const d = chartData[range];
-  if ($("chart-total")) $("chart-total").textContent = d.total;
-  if ($("chart-growth")) $("chart-growth").textContent = d.growth;
-  if ($("chart-sub")) $("chart-sub").textContent = d.sub;
+  const totalSales = d.sales.reduce((a, b) => a + b, 0);
+  const last = d.sales[d.sales.length - 1] || 0;
+  const prev = d.sales[d.sales.length - 2] || last || 1;
+  const pct = (((last - prev) / prev) * 100).toFixed(1);
 
-  // Find or create the canvas inside the Sales Performance panel
-  const legendEl = document.querySelector("#view-dashboard .legend");
-  if (!legendEl) return;
-
-  let container = $("sales-canvas-box");
-  if (!container) {
-    // Remove old SVG if present
-    const oldSvg = $("sales-svg");
-    if (oldSvg) oldSvg.remove();
-
-    container = document.createElement("div");
-    container.id = "sales-canvas-box";
-    container.style.cssText = "position:relative;width:100%;height:240px;margin-top:8px;";
-    container.innerHTML = `
-      <canvas id="sales-canvas" style="width:100%;height:240px;display:block;"></canvas>
-      <div id="sales-tip" style="display:none;position:absolute;pointer-events:none;background:#0e1613;border:1px solid #10b981;border-radius:8px;padding:8px 11px;font-size:12px;color:#f3f4f6;box-shadow:0 8px 20px rgba(0,0,0,0.5);transform:translate(-50%,-115%);white-space:nowrap;z-index:20;"></div>
-    `;
-    legendEl.parentElement.appendChild(container);
+  if ($("chart-total")) $("chart-total").textContent = `₹${totalSales.toLocaleString("en-IN")}`;
+  if ($("chart-growth")) {
+    $("chart-growth").textContent = `${pct >= 0 ? "↗" : "↘"} ${Math.abs(pct)}%`;
+    $("chart-growth").className = `pill ${pct >= 0 ? "green" : "amber"}`;
   }
 
   const canvas = $("sales-canvas");
+  const container = $("sales-canvas-box");
+  if (!canvas || !container) return;
+
   const dpr = window.devicePixelRatio || 1;
   const W = container.clientWidth || 640;
-  const H = 240;
+  const H = 235;
   canvas.width = W * dpr;
   canvas.height = H * dpr;
 
@@ -140,17 +119,21 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, W, H);
 
-  const padL = 54, padR = 24, padT = 18, padB = 32;
+  const maxRaw = Math.max(...d.sales, ...d.purch, 1000);
+  const maxVal = Math.ceil((maxRaw * 1.15) / 1000) * 1000;
+
+  const padL = 56, padR = 24, padT = 18, padB = 30;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const baseY = padT + plotH;
 
-  // 1. Horizontal Gridlines + Y-Axis INR Labels
+  // Gridlines + Y-Axis INR Labels
   ctx.font = "11px Inter, Segoe UI, sans-serif";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  d.yLabels.forEach((lbl, i) => {
-    const y = baseY - (i / (d.yLabels.length - 1)) * plotH;
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxVal / 4) * i;
+    const y = baseY - (i / 4) * plotH;
     ctx.beginPath();
     ctx.setLineDash(i === 0 ? [] : [4, 4]);
     ctx.strokeStyle = "#23322c";
@@ -160,19 +143,15 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
     ctx.stroke();
 
     ctx.fillStyle = "#9ca3af";
-    ctx.fillText(lbl, padL - 10, y);
-  });
+    ctx.fillText(i === 0 ? "₹0" : formatINRShort(val), padL - 10, y);
+  }
   ctx.setLineDash([]);
 
-  // Compute point coordinates
-  const ptsS = d.sales.map((v, i) => ({
-    x: padL + (i / (d.labels.length - 1)) * plotW,
-    y: baseY - (v / d.maxVal) * plotH
-  }));
-  const ptsP = d.purch.map((v, i) => ({
-    x: padL + (i / (d.labels.length - 1)) * plotW,
-    y: baseY - (v / d.maxVal) * plotH
-  }));
+  const count = d.labels.length;
+  const getX = (i) => (count === 1 ? padL + plotW / 2 : padL + (i / (count - 1)) * plotW);
+
+  const ptsS = d.sales.map((v, i) => ({ x: getX(i), y: baseY - (v / maxVal) * plotH }));
+  const ptsP = d.purch.map((v, i) => ({ x: getX(i), y: baseY - (v / maxVal) * plotH }));
 
   function traceSmoothCurve(pts) {
     ctx.moveTo(pts[0].x, pts[0].y);
@@ -182,11 +161,10 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
     }
   }
 
-  // 2. Shaded Emerald Area under Sales Curve
+  // Shaded Emerald Area
   const grad = ctx.createLinearGradient(0, padT, 0, baseY);
-  grad.addColorStop(0, "rgba(16, 185, 129, 0.34)");
+  grad.addColorStop(0, "rgba(16, 185, 129, 0.35)");
   grad.addColorStop(1, "rgba(16, 185, 129, 0.0)");
-
   ctx.beginPath();
   traceSmoothCurve(ptsS);
   ctx.lineTo(ptsS[ptsS.length - 1].x, baseY);
@@ -195,7 +173,7 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // 3. Purchases Dashed Gray Line
+  // Purchases Dashed Line
   ctx.beginPath();
   ctx.setLineDash([5, 5]);
   traceSmoothCurve(ptsP);
@@ -204,39 +182,36 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 4. Sales Solid Emerald Line
+  // Sales Solid Emerald Line
   ctx.beginPath();
   traceSmoothCurve(ptsS);
   ctx.strokeStyle = "#10b981";
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // 5. Hover Vertical Guide Line
+  // Hover Guide
   if (hoverIdx >= 0 && ptsS[hoverIdx]) {
     ctx.beginPath();
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = "#10b981";
-    ctx.lineWidth = 1;
     ctx.moveTo(ptsS[hoverIdx].x, padT);
     ctx.lineTo(ptsS[hoverIdx].x, baseY);
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  // 6. X-Axis Labels & Data Dots
+  // X-Axis Labels & Points
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   d.labels.forEach((lbl, i) => {
     ctx.fillStyle = i === hoverIdx ? "#10b981" : "#9ca3af";
     ctx.fillText(lbl, ptsS[i].x, baseY + 10);
 
-    // Purchase dot
     ctx.beginPath();
     ctx.arc(ptsP[i].x, ptsP[i].y, i === hoverIdx ? 5 : 3.5, 0, Math.PI * 2);
     ctx.fillStyle = "#9ca3af";
     ctx.fill();
 
-    // Sales dot
     ctx.beginPath();
     ctx.arc(ptsS[i].x, ptsS[i].y, i === hoverIdx ? 6.5 : 4.5, 0, Math.PI * 2);
     ctx.fillStyle = "#10b981";
@@ -246,24 +221,362 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
     ctx.stroke();
   });
 
-  // Attach hover listener once
   if (!canvas.dataset.bound) {
     canvas.dataset.bound = "1";
     canvas.addEventListener("mousemove", (e) => {
       const rect = canvas.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const curD = chartData[currentRange];
-      const step = (rect.width - padL - padR) / (curD.labels.length - 1);
+      const step = curD.labels.length > 1 ? (rect.width - padL - padR) / (curD.labels.length - 1) : 1;
       const idx = Math.max(0, Math.min(curD.labels.length - 1, Math.round((mx - padL) / step)));
 
       drawSalesChart(currentRange, idx);
       const tip = $("sales-tip");
       const px = padL + idx * step;
-      const py = padT + (rect.height - padT - padB) * (1 - curD.sales[idx] / curD.maxVal);
+      const curMax = Math.ceil((Math.max(...curD.sales, ...curD.purch, 1000) * 1.15) / 1000) * 1000;
+      const py = padT + (rect.height - padT - padB) * (1 - curD.sales[idx] / curMax);
       tip.style.left = `${px}px`;
       tip.style.top = `${py}px`;
       tip.style.display = "block";
-      tip.innerHTML = `<strong style="color:#10b981;display:block;margin-bottom:2px;">${curD.labels[idx]} Performance</strong>
-        <div>● Sales: ₹${curD.sales[idx]}${curD.unit}</div>
-        <div style="color:#9ca3af;">● Purchases: ₹${curD.purch[idx]}${curD.unit}</div>`;
+      tip.innerHTML = `<strong style="color:#10b981;display:block;margin-bottom:2px;">${curD.labels[idx]}</strong>
+        <div>● Sales: ₹${curD.sales[idx].toLocaleString("en-IN")}</div>
+        <div style="color:#9ca3af;">● Purchases: ₹${curD.purch[idx].toLocaleString("en-IN")}</div>`;
     });
+
+    canvas.addEventListener("mouseleave", () => {
+      if ($("sales-tip")) $("sales-tip").style.display = "none";
+      drawSalesChart(currentRange, -1);
+    });
+  }
+}
+
+// Handle User Input on Sales Performance Graph
+if ($("sales-graph-form")) {
+  $("sales-graph-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const lbl = $("sg-label").value.trim();
+    const sVal = Number($("sg-sales").value);
+    const pVal = Number($("sg-purch").value);
+
+    const existingIdx = chartData[currentRange].labels.findIndex(l => l.toLowerCase() === lbl.toLowerCase());
+    if (existingIdx >= 0) {
+      chartData[currentRange].sales[existingIdx] = sVal;
+      chartData[currentRange].purch[existingIdx] = pVal;
+    } else {
+      chartData[currentRange].labels.push(lbl);
+      chartData[currentRange].sales.push(sVal);
+      chartData[currentRange].purch.push(pVal);
+    }
+
+    localStorage.setItem("stockify_chart_v1", JSON.stringify(chartData));
+    logAudit("Sales Performance", `Plotted ${lbl}: Sales ₹${sVal.toLocaleString("en-IN")}, Purchases ₹${pVal.toLocaleString("en-IN")}`);
+    e.target.reset();
+    saveState();
+    drawSalesChart(currentRange);
+  });
+}
+
+if ($("sg-reset")) {
+  $("sg-reset").addEventListener("click", () => {
+    chartData = JSON.parse(JSON.stringify(defaultChartData));
+    localStorage.setItem("stockify_chart_v1", JSON.stringify(chartData));
+    drawSalesChart(currentRange);
+  });
+}
+
+window.addEventListener("resize", () => drawSalesChart(currentRange));
+
+// =========================================================
+// 2. NAVIGATION & SIDEBAR CONTROLS
+// =========================================================
+if ($("collapse-sidebar")) {
+  $("collapse-sidebar").addEventListener("click", () => $("sidebar").classList.toggle("collapsed"));
+}
+
+function switchView(viewName) {
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === viewName));
+  document.querySelectorAll(".view-section").forEach(sec => sec.classList.add("hidden"));
+  if ($(`view-${viewName}`)) $(`view-${viewName}`).classList.remove("hidden");
+  if (viewName === "dashboard") drawSalesChart(currentRange);
+}
+
+document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => switchView(btn.dataset.view)));
+document.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => switchView(btn.dataset.jump)));
+if ($("notif-btn")) $("notif-btn").addEventListener("click", () => switchView("products"));
+
+document.querySelectorAll("#chart-range .seg-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#chart-range .seg-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    drawSalesChart(btn.dataset.range);
+  });
+});
+
+// =========================================================
+// 3. BACKEND HEALTH CHECK & RENDER ALL TABLES/KPIS
+// =========================================================
+async function checkBackend() {
+  const badge = $("backend-badge");
+  if (!badge) return;
+  try {
+    const res = await fetch(`${API_BASE}/health`);
+    const data = await res.json();
+    if (data.status === "ok") {
+      badge.textContent = "● AI Engine Online";
+      badge.className = "status-pill online";
+    }
+  } catch {
+    badge.textContent = "● Local Workspace";
+    badge.className = "status-pill offline";
+  }
+}
+
+function renderAll(filter = "") {
+  const q = filter.toLowerCase();
+  const lowItems = state.products.filter(p => p.stock <= p.min);
+  const addedInvVal = state.products.reduce((acc, p) => acc + p.price * p.stock, 0);
+  const paidInvoices = state.invoices.filter(i => i.status === "Paid").reduce((a, b) => a + b.amount, 0);
+
+  if ($("kpi-sales")) $("kpi-sales").textContent = `₹${(2829130 + paidInvoices).toLocaleString("en-IN")}`;
+  if ($("kpi-inv-val")) $("kpi-inv-val").textContent = `₹${(1262810 + addedInvVal).toLocaleString("en-IN")}`;
+  if ($("donut-val")) $("donut-val").textContent = `₹${(1262810 + addedInvVal).toLocaleString("en-IN")}`;
+  if ($("kpi-low-stock")) $("kpi-low-stock").textContent = String(lowItems.length).padStart(2, "0");
+  if ($("low-badge")) $("low-badge").textContent = `! ${lowItems.length} items`;
+  if ($("alert-count")) $("alert-count").textContent = lowItems.length;
+  if ($("kpi-total-prod")) $("kpi-total-prod").textContent = String(242 + state.products.length);
+
+  if (lowItems.length > 0 && $("insight-stock")) {
+    $("insight-stock").textContent = `${lowItems[0].name} stock (${lowItems[0].stock} left) may run low in 3 days.`;
+  }
+
+  const cats = [
+    { name: "Pantry staples", pct: "35%", color: "#10b981" },
+    { name: "Household", pct: "25%", color: "#34d399" },
+    { name: "Beverages", pct: "20%", color: "#6ee7b7" },
+    { name: "Fresh & dairy", pct: "15%", color: "#d4b483" },
+    { name: "Other", pct: "5%", color: "#6b7280" }
+  ];
+  if ($("cat-list")) {
+    $("cat-list").innerHTML = cats.map(c =>
+      `<li><span><i class="dot" style="background:${c.color}"></i>${c.name}</span><strong>${c.pct}</strong></li>`
+    ).join("");
+  }
+
+  if ($("quick-stock-list")) {
+    $("quick-stock-list").innerHTML = state.products.slice(0, 3).map(p => {
+      const badge = p.stock === 0 ? `<span class="pill red">Out of stock</span>` : p.stock <= p.min ? `<span class="pill amber">Low stock</span>` : `<span class="pill green">Available</span>`;
+      return `<div class="list-row"><span>${p.name} · ${p.stock} units</span>${badge}</div>`;
+    }).join("");
+  }
+
+  if ($("low-stock-list")) {
+    $("low-stock-list").innerHTML = lowItems.slice(0, 4).map(p => `
+      <div class="list-row">
+        <div><strong>${p.name}</strong><div class="muted">${p.stock} available · ${p.min} minimum · Reorder ${Math.max(p.min * 2 - p.stock, 10)}</div></div>
+        <span class="pill ${p.stock === 0 ? "red" : "amber"}">${p.stock === 0 ? "Out of stock" : "Low stock"}</span>
+      </div>
+    `).join("");
+  }
+
+  if ($("dash-tx-list")) {
+    $("dash-tx-list").innerHTML = state.invoices.slice(0, 4).map(tx => {
+      const cls = tx.status === "Paid" ? "green" : tx.status === "Pending" ? "amber" : "red";
+      return `<div class="list-row"><div><strong>${tx.client}</strong><div class="muted">${tx.id} · ${tx.date}</div></div><div><strong>₹${tx.amount.toLocaleString("en-IN")}</strong> <span class="pill ${cls}">${tx.status}</span></div></div>`;
+    }).join("");
+  }
+
+  if ($("tbody-customers")) $("tbody-customers").innerHTML = state.customers.filter(c => c.name.toLowerCase().includes(q)).map(c => `<tr><td>${c.name}</td><td>${c.phone}</td><td>${c.city}</td><td>₹${c.due.toLocaleString("en-IN")}</td></tr>`).join("");
+  if ($("tbody-suppliers")) $("tbody-suppliers").innerHTML = state.suppliers.map(s => `<tr><td>${s.name}</td><td>${s.cat}</td><td>${s.contact}</td><td>${s.days} days</td></tr>`).join("");
+  if ($("tbody-products")) $("tbody-products").innerHTML = state.products.filter(p => p.name.toLowerCase().includes(q)).map(p => {
+    const badge = p.stock === 0 ? `<span class="pill red">Out of stock</span>` : p.stock <= p.min ? `<span class="pill amber">Low stock</span>` : `<span class="pill green">Available</span>`;
+    return `<tr><td>${p.name}</td><td>${p.cat}</td><td>₹${p.price}</td><td>${p.stock} / ${p.min}</td><td>${badge}</td></tr>`;
+  }).join("");
+
+  if ($("mov-product")) $("mov-product").innerHTML = state.products.map((p, i) => `<option value="${i}">${p.name} (${p.stock} in stock)</option>`).join("");
+  if ($("tbody-movements")) $("tbody-movements").innerHTML = state.movements.map(m => `<tr><td>${m.date}</td><td>${m.product}</td><td><span class="pill ${m.type === "IN" ? "green" : "amber"}">${m.type}</span></td><td>${m.qty}</td><td>${m.note}</td></tr>`).join("");
+
+  if ($("tbody-invoices")) $("tbody-invoices").innerHTML = state.invoices.filter(i => i.client.toLowerCase().includes(q)).map((inv, idx) => {
+    const cls = inv.status === "Paid" ? "green" : inv.status === "Pending" ? "amber" : "red";
+    return `<tr><td>${inv.id}</td><td>${inv.client}</td><td>₹${inv.amount.toLocaleString("en-IN")}</td><td><span class="pill ${cls}">${inv.status}</span></td><td>${inv.status !== "Paid" ? `<button class="link-btn" onclick="markPaid(${idx})">Mark Paid</button>` : "✓"}</td></tr>`;
+  }).join("");
+
+  if ($("tbody-orders")) $("tbody-orders").innerHTML = state.orders.map(o => `<tr><td>${o.id}</td><td>${o.supplier}</td><td>${o.item}</td><td>₹${o.cost.toLocaleString("en-IN")}</td><td><span class="pill amber">${o.status}</span></td></tr>`).join("");
+  if ($("tbody-payments")) $("tbody-payments").innerHTML = state.payments.map(p => `<tr><td>${p.party}</td><td>${p.mode}</td><td><span class="pill ${p.dir === "Received" ? "green" : "amber"}">${p.dir}</span></td><td>₹${p.amount.toLocaleString("en-IN")}</td></tr>`).join("");
+  if ($("tbody-accounts")) $("tbody-accounts").innerHTML = state.accounts.map(a => `<tr><td>${a.title}</td><td>${a.cat}</td><td>₹${a.amount.toLocaleString("en-IN")}</td></tr>`).join("");
+  if ($("tbody-recovery")) $("tbody-recovery").innerHTML = state.recovery.map(r => `<tr><td>${r.type}</td><td>${r.target}</td><td>₹${r.value.toLocaleString("en-IN")}</td><td><span class="pill green">${r.action}</span></td></tr>`).join("");
+  if ($("tbody-network")) $("tbody-network").innerHTML = state.network.map(n => `<tr><td>${n.store}</td><td>${n.action}</td><td>${n.item}</td><td><span class="pill green">${n.status}</span></td></tr>`).join("");
+  if ($("tbody-audit")) $("tbody-audit").innerHTML = state.audit.map(a => `<tr><td>${a.time}</td><td>${a.actor}</td><td><span class="pill green">${a.module}</span></td><td>${a.details}</td></tr>`).join("");
+}
+
+window.markPaid = (idx) => {
+  const inv = state.invoices[idx];
+  inv.status = "Paid";
+  logAudit("Invoices", `Marked ${inv.id} (${inv.client} - ₹${inv.amount}) as Paid`);
+  saveState();
+};
+
+// =========================================================
+// 4. FORM HANDLERS FOR ALL 13 INPUT MODULES
+// =========================================================
+const bindForm = (id, fn) => { if ($(id)) $(id).addEventListener("submit", e => { e.preventDefault(); fn(e); e.target.reset(); saveState(); }); };
+
+bindForm("form-customers", () => {
+  const name = $("cust-name").value;
+  state.customers.unshift({ name, phone: $("cust-phone").value, city: $("cust-city").value || "Local", due: Number($("cust-due").value || 0) });
+  logAudit("Customers", `Added customer: ${name}`);
+});
+
+bindForm("form-suppliers", () => {
+  const name = $("sup-name").value;
+  state.suppliers.unshift({ name, cat: $("sup-cat").value, contact: $("sup-contact").value, days: Number($("sup-days").value || 2) });
+  logAudit("Suppliers", `Added supplier: ${name}`);
+});
+
+bindForm("form-products", () => {
+  const name = $("prod-name").value;
+  const stock = Number($("prod-stock").value);
+  state.products.unshift({ name, cat: $("prod-cat").value, price: Number($("prod-price").value), stock, min: Number($("prod-min").value) });
+  logAudit("Products", `Added SKU: ${name} (${stock} units)`);
+});
+
+bindForm("form-movements", () => {
+  const idx = Number($("mov-product").value);
+  const type = $("mov-type").value;
+  const qty = Number($("mov-qty").value);
+  state.products[idx].stock = type === "IN" ? state.products[idx].stock + qty : Math.max(0, state.products[idx].stock - qty);
+  state.movements.unshift({ date: "9 Dec", product: state.products[idx].name, type, qty, note: $("mov-note").value || "Manual entry" });
+  logAudit("Stock Movements", `${type} ${qty} units of ${state.products[idx].name}`);
+});
+
+bindForm("form-invoices", () => {
+  const client = $("inv-client").value;
+  const amount = Number($("inv-amount").value);
+  const id = `TXN-${1049 + state.invoices.length}`;
+  state.invoices.unshift({ id, client, amount, status: $("inv-status").value, date: "9 Dec" });
+  logAudit("Invoices", `Created ${id} for ${client} (₹${amount})`);
+});
+
+bindForm("form-orders", () => {
+  const id = `PO-${202 + state.orders.length}`;
+  const item = $("po-item").value;
+  state.orders.unshift({ id, supplier: $("po-supplier").value, item, cost: Number($("po-cost").value), status: "Dispatched" });
+  logAudit("Purchase Orders", `Issued ${id} (${item})`);
+});
+
+bindForm("form-payments", () => {
+  const party = $("pay-party").value;
+  const amount = Number($("pay-amount").value);
+  state.payments.unshift({ party, mode: $("pay-mode").value, dir: $("pay-dir").value, amount });
+  logAudit("Payments", `Logged ₹${amount} payment (${party})`);
+});
+
+bindForm("form-accounts", () => {
+  const title = $("acc-title").value;
+  const amount = Number($("acc-amount").value);
+  state.accounts.unshift({ title, cat: $("acc-cat").value, amount });
+  logAudit("Accounts", `Recorded expense: ${title} (₹${amount})`);
+});
+
+bindForm("form-recovery", () => {
+  const target = $("rec-target").value;
+  const value = Number($("rec-value").value);
+  state.recovery.unshift({ type: $("rec-type").value, target, value, action: "AI Recovery Triggered" });
+  logAudit("Recovery Centre", `Started recovery for ${target} (₹${value})`);
+});
+
+bindForm("form-network", () => {
+  const store = $("net-store").value;
+  const item = $("net-item").value;
+  state.network.unshift({ store, action: $("net-action").value, item, status: "Broadcast Sent" });
+  logAudit("Neighbourhood Network", `Sent stock request to ${store} (${item})`);
+});
+
+bindForm("form-audit", () => logAudit("Compliance", $("aud-note").value));
+
+if ($("form-intelligence")) {
+  $("form-intelligence").addEventListener("submit", e => {
+    e.preventDefault();
+    const type = $("intel-type").value;
+    const param = $("intel-param").value;
+    const lowNames = state.products.filter(p => p.stock <= p.min).map(p => p.name).join(", ");
+    $("intel-result").textContent =
+`[${type.toUpperCase()} — TARGET: ${param}]
+• Low-Stock Risk Items: ${lowNames || "None"}
+• Unpaid Receivables: ₹${state.invoices.filter(i => i.status !== "Paid").reduce((a, b) => a + b.amount, 0).toLocaleString("en-IN")}
+• Recommendation: Reorder flagged SKUs within 48 hours and send automated payment links to pending accounts.`;
+    $("intel-output").classList.remove("hidden");
+    logAudit("AI Intelligence", `Ran ${type} on "${param}"`, "AI Engine");
+    saveState();
+  });
+}
+
+document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => { if ($("agent-task")) $("agent-task").value = c.dataset.task; }));
+
+if ($("form-agents")) {
+  $("form-agents").addEventListener("submit", async e => {
+    e.preventDefault();
+    const task = $("agent-task").value.trim();
+    const btn = $("agent-run-btn");
+    btn.disabled = true; btn.textContent = "Agents Executing...";
+
+    const context = {
+      low_stock_items: state.products.filter(p => p.stock <= p.min),
+      unpaid_invoices: state.invoices.filter(i => i.status !== "Paid")
+    };
+
+    let data;
+    try {
+      const res = await fetch(`${API_BASE}/run-agent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task, context })
+      });
+      if (!res.ok) throw new Error();
+      data = await res.json();
+    } catch {
+      const lowList = context.low_stock_items.map(p => `- ${p.name}: ${p.stock} left (Reorder ${p.min * 2})`).join("\n");
+      const dueList = context.unpaid_invoices.map(i => `- ${i.client}: ₹${i.amount} (${i.status})`).join("\n");
+      data = {
+        run_id: `stk_${Date.now().toString().slice(-4)}`,
+        steps: [
+          { step: 1, agent: "planner_agent", message: `Scanned ${state.products.length} products and ${state.invoices.length} invoices.` },
+          { step: 2, agent: "inventory_finance_agent", message: `Detected ${context.low_stock_items.length} low-stock SKUs and ${context.unpaid_invoices.length} unpaid invoices.` },
+          { step: 3, agent: "action_executor", message: "Drafted ready-to-approve operational actions." }
+        ],
+        result: {
+          summary: `TASK: ${task}\n\nLOW STOCK REPLENISHMENT:\n${lowList || "All stock healthy"}\n\nPENDING / OVERDUE INVOICES:\n${dueList || "All invoices settled"}`
+        }
+      };
+    } finally {
+      btn.disabled = false; btn.textContent = "Run Autonomous Agent";
+    }
+
+    $("run-id").textContent = data.run_id;
+    $("agent-steps").innerHTML = (data.steps || []).map(s => `<div class="step-card"><strong>STEP ${s.step} • ${s.agent.toUpperCase()}</strong><div>${s.message}</div></div>`).join("");
+    $("agent-summary").value = data.result?.summary || JSON.stringify(data.result);
+    $("approval-badge").textContent = "⏳ Awaiting Owner Approval";
+    $("approval-badge").className = "pill amber";
+    $("approve-agent-btn").disabled = false;
+    $("agent-pipeline").classList.remove("hidden");
+    logAudit("AI Agents", `Executed task: ${task.slice(0, 45)}...`, "Autonomous Agent");
+    saveState();
+  });
+}
+
+if ($("copy-agent-btn")) $("copy-agent-btn").addEventListener("click", () => navigator.clipboard.writeText($("agent-summary").value));
+if ($("approve-agent-btn")) {
+  $("approve-agent-btn").addEventListener("click", () => {
+    $("approval-badge").textContent = "✅ Approved & Dispatched";
+    $("approval-badge").className = "pill green";
+    $("approve-agent-btn").disabled = true;
+    logAudit("AI Agents", "Owner approved and dispatched agent output");
+    saveState();
+  });
+}
+
+if ($("global-search")) $("global-search").addEventListener("input", e => renderAll(e.target.value));
+
+// Boot immediately
+checkBackend();
+renderAll();
+drawSalesChart("monthly");
