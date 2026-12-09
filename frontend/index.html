@@ -3,71 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BizPilot / SA03 — Small Business AI</title>
+  <title>Stockify</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div>
-      <h1>SA03 Business Management Console</h1>
-      <p class="subtitle">Inventory, Billing, Low-Stock Alerts, Activity &amp; Agent Runner</p>
-    </div>
-    <button id="reset-btn" type="button">Reset Demo</button>
+  <header>
+    <h1>Stockify</h1>
   </header>
 
-  <main class="container">
-    <section class="kpi-grid" id="dashboard-cards">
-      <div class="card"><span>Inventory Items</span><strong id="kpi-items">-</strong></div>
-      <div class="card"><span>Low Stock Alerts</span><strong id="kpi-low">-</strong></div>
-      <div class="card"><span>Total Invoices</span><strong id="kpi-invoices">-</strong></div>
-      <div class="card"><span>Total Revenue</span><strong id="kpi-revenue">-</strong></div>
-      <div class="card"><span>Units Sold</span><strong id="kpi-units">-</strong></div>
-    </section>
-
-    <section class="panel">
-      <h2>Agent Task Runner</h2>
-      <div class="row">
-        <input id="agent-task" type="text" placeholder="e.g. Check low stock, sales report, create invoice, restock SKU-103" />
-        <input id="agent-sku" type="text" placeholder="SKU (optional, e.g. SKU-103)" />
-        <input id="agent-qty" type="number" min="1" value="10" placeholder="Qty" />
-        <button id="run-agent-btn" type="button">Run Agent</button>
-      </div>
-      <pre id="agent-output">Ready.</pre>
-    </section>
-
-    <section class="two-col">
-      <div class="panel">
-        <h2>Low-Stock Alerts</h2>
-        <ul id="alerts-list"></ul>
-      </div>
-      <div class="panel">
-        <h2>Recent Activity</h2>
-        <ul id="activity-list"></ul>
-      </div>
-    </section>
-
-    <section class="two-col">
-      <div class="panel">
-        <h2>Inventory</h2>
-        <table>
-          <thead>
-            <tr><th>SKU</th><th>Item</th><th>Price</th><th>Stock</th><th>Reorder</th></tr>
-          </thead>
-          <tbody id="inventory-body"></tbody>
-        </table>
-      </div>
-      <div class="panel">
-        <h2>Create Invoice</h2>
-        <div class="row">
-          <input id="inv-customer" type="text" placeholder="Customer name" />
-          <input id="inv-sku" type="text" placeholder="SKU (e.g. SKU-101)" />
-          <input id="inv-qty" type="number" min="1" value="1" />
-          <button id="create-inv-btn" type="button">Create Invoice</button>
-        </div>
-        <h3>Invoices</h3>
-        <ul id="invoices-list"></ul>
-      </div>
-    </section>
+  <main id="app">
+    <section id="kpis"></section>
+    <section id="inventory"></section>
+    <section id="invoices"></section>
+    <section id="alerts"></section>
+    <section id="agent-runner"></section>
   </main>
 
   <script src="app.js"></script>
