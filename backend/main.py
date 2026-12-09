@@ -1,6 +1,6 @@
-﻿from fastapi import FastAPI
+﻿from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Any
 import uuid
 
@@ -40,12 +40,12 @@ class RunRequest(BaseModel):
 class InvoiceRequest(BaseModel):
     customer: str
     sku: str
-    quantity: int
+    quantity: int = Field(..., gt=0)
 
 
 class RestockRequest(BaseModel):
     sku: str
-    quantity: int
+    quantity: int = Field(..., gt=0)
 
 
 @app.on_event("startup")
@@ -147,13 +147,18 @@ def invoices():
 @app.post("/invoices")
 def add_invoice(req: InvoiceRequest):
     inv = create_invoice(req.customer, req.sku, req.quantity)
+    if not inv:
+        raise HTTPException(status_code=400, detail="Invalid SKU or insufficient stock")
     record_sale(req.sku, req.quantity)
     return inv
 
 
 @app.post("/restock")
 def restock(req: RestockRequest):
-    return restock_item(req.sku, req.quantity)
+    updated = restock_item(req.sku, req.quantity)
+    if not updated:
+        raise HTTPException(status_code=404, detail="SKU not found")
+    return updated
 
 
 @app.post("/reset-demo")
@@ -176,6 +181,7 @@ def dashboard():
 def alerts():
     return get_low_stock_items()
 
-    @app.get("/sales")
+
+@app.get("/sales")
 def sales():
     return get_sales()
