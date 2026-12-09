@@ -24,6 +24,52 @@ def init_db():
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS inventory (
+                item_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL,
+                stock INTEGER NOT NULL,
+                unit_price REAL NOT NULL,
+                reorder_level INTEGER NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS invoices (
+                invoice_id TEXT PRIMARY KEY,
+                customer_name TEXT NOT NULL,
+                items_json TEXT NOT NULL,
+                total_amount REAL NOT NULL,
+                status TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sales (
+                sale_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                item_name TEXT NOT NULL,
+                quantity INTEGER NOT NULL,
+                revenue REAL NOT NULL
+            )
+            """
+        )
+
+        count = conn.execute("SELECT COUNT(*) FROM inventory").fetchone()[0]
+        if count == 0:
+            seed_items = [
+                ("Basmati Rice (25kg)", 12, 1450.0, 5),
+                ("Sunflower Oil (1L)", 4, 145.0, 10),
+                ("Toor Dal (1kg)", 28, 160.0, 8),
+                ("Sugar (5kg)", 3, 230.0, 6),
+                ("Tea Powder (500g)", 19, 210.0, 5),
+            ]
+            conn.executemany(
+                "INSERT INTO inventory (name, stock, unit_price, reorder_level) VALUES (?, ?, ?, ?)",
+                seed_items,
+            )
 
 
 def save_run(run_id: str, task: str, status: str, steps: list, result: dict):
@@ -55,3 +101,34 @@ def list_runs():
     with get_conn() as conn:
         rows = conn.execute("SELECT run_id, task, status FROM runs ORDER BY rowid DESC").fetchall()
         return [dict(r) for r in rows]
+
+
+def get_inventory():
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM inventory ORDER BY item_id").fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_low_stock():
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM inventory WHERE stock <= reorder_level").fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_invoices():
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM invoices ORDER BY rowid DESC").fetchall()
+        result = []
+        for r in rows:
+            item = dict(r)
+            item["items"] = json.loads(item.pop("items_json"))
+            result.append(item)
+        return result
+
+
+def get_sales_summary():
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(SUM(revenue), 0) AS total_revenue, COALESCE(SUM(quantity), 0) AS units_sold FROM sales"
+        ).fetchone()
+        return dict(row)
