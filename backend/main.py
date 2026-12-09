@@ -65,6 +65,27 @@ def run_external_agent(task: str, context: dict):
 def health():
     return {"status": "ok"}
 
+@app.get("/")
+def root():
+    return {
+        "service": "SA03 Agentic AI for Small Business Management",
+        "status": "running",
+        "endpoints": [
+            "/health",
+            "/dashboard",
+            "/inventory",
+            "/alerts",
+            "/invoices",
+            "/sales",
+            "/restock",
+            "/activity",
+            "/run-agent",
+            "/history",
+            "/runs/{run_id}",
+            "/reset-demo",
+        ],
+    }
+
 
 @app.post("/run-agent")
 def run_agent(req: RunRequest):
