@@ -47,3 +47,15 @@ simulation = simulate_business_scenario(
 
 print("\n===== BIZPILOT 360 SIMULATION REPORT =====")
 print(simulation)
+
+from ai_engine.coordinator import run_business_analysis
+
+print("\n===== BIZPILOT 360 COMPLETE SYSTEM =====")
+
+final_report = run_business_analysis(
+    business_context,
+    extra_delay=3,
+    usage_increase=20
+)
+
+print(final_report)
