@@ -280,6 +280,7 @@ if ($("sg-reset")) {
   $("sg-reset").addEventListener("click", () => {
     chartData = JSON.parse(JSON.stringify(defaultChartData));
     localStorage.setItem("stockify_chart_v1", JSON.stringify(chartData));
+    saveState();
     drawSalesChart(currentRange);
   });
 }
@@ -336,8 +337,10 @@ function renderAll(filter = "") {
   const lowItems = state.products.filter(p => p.stock <= p.min);
   const addedInvVal = state.products.reduce((acc, p) => acc + p.price * p.stock, 0);
   const paidInvoices = state.invoices.filter(i => i.status === "Paid").reduce((a, b) => a + b.amount, 0);
+  const monthlyPlotSum = chartData.monthly.sales.reduce((a, b) => a + b, 0);
+  const baseDiff = monthlyPlotSum - 2850000;
 
-  if ($("kpi-sales")) $("kpi-sales").textContent = `₹${(2829130 + paidInvoices).toLocaleString("en-IN")}`;
+  if ($("kpi-sales")) $("kpi-sales").textContent = `₹${(2829130 + paidInvoices + baseDiff).toLocaleString("en-IN")}`;
   if ($("kpi-inv-val")) $("kpi-inv-val").textContent = `₹${(1262810 + addedInvVal).toLocaleString("en-IN")}`;
   if ($("donut-val")) $("donut-val").textContent = `₹${(1262810 + addedInvVal).toLocaleString("en-IN")}`;
   if ($("kpi-low-stock")) $("kpi-low-stock").textContent = String(lowItems.length).padStart(2, "0");
