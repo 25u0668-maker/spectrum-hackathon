@@ -169,7 +169,11 @@ def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | N
     ]
 
     result: dict[str, Any] = {
-        "summary": analyst_out.get("summary", f"Completed analysis for: {task}"),
+        "summary": (
+            f"{analyst_out.get('summary', f'Completed analysis for: {task}')} | "
+            f"Unpaid invoices: {len([i for i in (agent_ctx.get('invoices') or []) if str(i.get('status', '')).lower() != 'paid'])} | "
+            f"Sales entries: {len(agent_ctx.get('sales') or [])}"
+        ),
         "risk_detection": risk_out,
         "business_analyst": analyst_out,
         "simulation": sim_out,
