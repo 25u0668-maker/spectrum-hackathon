@@ -1,4 +1,203 @@
-<div class="chart-container" id="chart-container">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STOCKIFY | Smart Inventory. Smarter Business.</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar (All 14 Modules) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-header">
+        <div class="brand-left">
+          <div class="brand-logo">📦</div>
+          <div class="brand-text">
+            <h2>STOCKIFY</h2>
+            <p>Smart Inventory.<br/>Smarter Business.</p>
+          </div>
+        </div>
+        <button class="collapse-btn" id="collapse-sidebar" title="Toggle Sidebar">‹</button>
+      </div>
+
+      <nav class="nav-menu" id="nav-menu">
+        <button class="nav-item active" data-view="dashboard"><span>⊞</span> <b class="nav-lbl">Dashboard</b></button>
+        <button class="nav-item" data-view="customers"><span>👥</span> <b class="nav-lbl">Customers</b></button>
+        <button class="nav-item" data-view="suppliers"><span>🚚</span> <b class="nav-lbl">Suppliers</b></button>
+        <button class="nav-item" data-view="products"><span>📦</span> <b class="nav-lbl">Products</b></button>
+        <button class="nav-item" data-view="movements"><span>⇄</span> <b class="nav-lbl">Stock Movements</b></button>
+        <button class="nav-item" data-view="invoices"><span>📄</span> <b class="nav-lbl">Invoices</b></button>
+        <button class="nav-item" data-view="orders"><span>🛒</span> <b class="nav-lbl">Purchase Orders</b></button>
+        <button class="nav-item" data-view="payments"><span>💳</span> <b class="nav-lbl">Payments</b></button>
+        <button class="nav-item" data-view="accounts"><span>📖</span> <b class="nav-lbl">Accounts</b></button>
+        <button class="nav-item" data-view="intelligence"><span>✨</span> <b class="nav-lbl">AI Intelligence</b></button>
+        <button class="nav-item" data-view="agents"><span>🤖</span> <b class="nav-lbl">AI Agents</b></button>
+        <button class="nav-item" data-view="recovery"><span>♻️</span> <b class="nav-lbl">Recovery Centre</b></button>
+        <button class="nav-item" data-view="network"><span>🌐</span> <b class="nav-lbl">Neighbourhood Network</b></button>
+        <button class="nav-item" data-view="audit"><span>🛡️</span> <b class="nav-lbl">Audit Logs</b></button>
+      </nav>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <div class="main-wrapper">
+      <!-- Top Search & Controls Bar -->
+      <header class="topbar">
+        <div class="search-wrap">
+          <span>🔍</span>
+          <input type="text" id="global-search" placeholder="Search products, customers, invoices..." />
+        </div>
+        <div class="topbar-right">
+          <span id="backend-badge" class="status-pill offline">● Local Workspace</span>
+          <button class="icon-btn" id="notif-btn" title="Low Stock Alerts">🔔 <span class="badge-dot" id="alert-count">4</span></button>
+          <button class="icon-btn" data-jump="audit" title="Audit Logs">⚙️</button>
+          <div class="user-pill"><span>👤</span> John Doe</div>
+        </div>
+      </header>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 1: BUSINESS OVERVIEW DASHBOARD                       -->
+      <!-- ========================================================= -->
+      <main class="content view-section" id="view-dashboard">
+        <div class="page-head">
+          <div>
+            <span class="workspace-tag">● STOCKIFY WORKSPACE</span>
+            <h1>Business Overview</h1>
+            <p class="muted">Here's what's happening with your business today.</p>
+          </div>
+          <div class="header-actions">
+            <button class="quick-add-btn" data-jump="products">+ Add Product</button>
+            <button class="quick-add-btn" data-jump="invoices">+ New Invoice</button>
+            <div class="date-pill">📅 9 Dec 2026 <span class="tag-chip">Live data</span></div>
+          </div>
+        </div>
+
+        <!-- ROW 1: 4 KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Total Sales</span><span class="kpi-icon">₹</span></div>
+            <div class="kpi-num" id="kpi-sales">₹28,50,000</div>
+            <div class="kpi-sub"><span class="pill green">+14.9% MoM</span> Past 6 complete months</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Inventory Value</span><span class="kpi-icon">📚</span></div>
+            <div class="kpi-num" id="kpi-inv-val">₹12,80,000</div>
+            <div class="kpi-sub"><span class="pill green">+5.2% MoM</span> Live stock valuation</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Low Stock Items</span><span class="kpi-icon warn">!</span></div>
+            <div class="kpi-num" id="kpi-low-stock">08</div>
+            <div class="kpi-sub"><span class="pill amber" id="kpi-low-pct">3.2% of SKUs</span> At or below minimum</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Total Products</span><span class="kpi-icon">📦</span></div>
+            <div class="kpi-num" id="kpi-total-prod">248</div>
+            <div class="kpi-sub"><span class="pill green">+3.3% MoM</span> Catalog SKUs</div>
+          </div>
+        </div>
+
+        <!-- ROW 2: Sales Performance (Left 2fr) + Inventory Overview (Right 1fr) -->
+        <div class="grid-2-1">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Sales Performance</h2>
+                <p class="muted">Revenue and purchase trends in INR</p>
+              </div>
+              <div class="seg-control" id="chart-range">
+                <button class="seg-btn" data-range="daily">Daily</button>
+                <button class="seg-btn" data-range="weekly">Weekly</button>
+                <button class="seg-btn active" data-range="monthly">Monthly</button>
+              </div>
+            </div>
+            <div class="chart-metric">
+              <strong id="chart-total">₹28,50,000</strong>
+              <span class="pill green" id="chart-growth">↗ 14.9%</span>
+              <span class="muted" id="chart-sub">Latest month vs. previous</span>
+            </div>
+            <div class="legend">
+              <span><i class="dot green"></i> Sales</span>
+              <span><i class="dot gray"></i> Purchases</span>
+            </div>
+            <div class="chart-container" id="chart-container">
               <svg id="sales-svg" viewBox="0 0 680 240" class="sales-chart"></svg>
               <div id="chart-tooltip" class="chart-tooltip hidden"></div>
             </div>
+          </section>
+
+          <section class="panel">
+            <h2>Inventory Overview</h2>
+            <p class="muted">Share of inventory by category</p>
+            <div class="donut-center">
+              <div class="donut-ring">
+                <div class="donut-hole">
+                  <strong id="donut-val">₹12,80,000</strong>
+                  <span>Stock value</span>
+                </div>
+              </div>
+            </div>
+            <ul class="cat-list" id="cat-list"></ul>
+            <div id="quick-stock-list" class="mini-list"></div>
+          </section>
+        </div>
+
+        <!-- ROW 3: Low Stock Alerts (Left) + Recent Transactions (Right) -->
+        <div class="grid-1-1">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Low Stock Alerts</h2>
+                <p class="muted">Products that need replenishment</p>
+              </div>
+              <span class="pill amber" id="low-badge">! 4 items</span>
+            </div>
+            <div id="low-stock-list" class="alert-list"></div>
+            <div class="panel-links">
+              <button class="link-btn" data-jump="orders">Auto-Draft Purchase Order</button>
+              <button class="link-btn" data-jump="products">Open product catalog →</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Recent Transactions</h2>
+                <p class="muted">Customer invoices and payment status</p>
+              </div>
+              <button class="link-btn" data-jump="invoices">+ Add Invoice</button>
+            </div>
+            <div id="dash-tx-list" class="tx-list"></div>
+            <div class="panel-links">
+              <button class="link-btn" data-jump="payments">Open payments →</button>
+            </div>
+          </section>
+        </div>
+
+        <!-- ROW 4: AI Business Insights -->
+        <section class="panel">
+          <div class="panel-head">
+            <div class="insight-head-left">
+              <span class="kpi-icon">✨</span>
+              <div>
+                <h2>AI Business Insights</h2>
+                <p class="muted">Live forecasts and agent recommendations</p>
+              </div>
+            </div>
+            <button class="link-btn" data-jump="agents">Launch AI Agents →</button>
+          </div>
+          <div class="insights-grid">
+            <div class="insight-card">
+              <h4>📦 Stock Prediction</h4>
+              <p id="insight-stock">Basmati Rice · 5 kg stock may run low in 3 days.</p>
+            </div>
+            <div class="insight-card">
+              <h4>📈 Sales Forecast</h4>
+              <p>Expected sales to increase by 15% this week.</p>
+            </div>
+            <div class="insight-card">
+              <h4>💡 Smart Recommendation</h4>
+              <p>Reorder fast-selling products & follow up on overdue dues.</p>
+            </div>
+          </div>
+          <div class="panel-links">
+            <button class="link-btn
