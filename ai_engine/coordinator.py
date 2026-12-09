@@ -14,18 +14,18 @@ def run_business_analysis(
     # Step 1: Detect current business risks
     risk_report = analyze_business_risks(context)
 
-    # Step 2: Generate business insights
-    analyst_report = analyze_business(risk_report)
-
-    # Step 3: Simulate future business conditions
+    # Step 2: Simulate future business conditions
     simulation_report = simulate_business_scenario(
         context,
         extra_delay=extra_delay,
         usage_increase=usage_increase
     )
 
-    # Step 4: Generate recovery actions
-    recovery_report = generate_recovery_plan(risk_report)
+    # Step 3: Generate business insights using current + simulated risks
+    analyst_report = analyze_business(risk_report, simulation_report)
+
+    # Step 4: Generate recovery actions using current + simulated risks
+    recovery_report = generate_recovery_plan(risk_report, simulation_report)
 
     # Combine all agent outputs
     return {
