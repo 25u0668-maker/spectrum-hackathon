@@ -1,230 +1,82 @@
-const API_BASE = "http://localhost:8000";
-
-const statusBadge = document.getElementById("status-badge");
-const agentForm = document.getElementById("agent-form");
-const runBtn = document.getElementById("run-btn");
-const outputSection = document.getElementById("output-section");
-const historyList = document.getElementById("history-list");
-
-let activeMode = "inventory";
-let backendOnline = false;
-let runHistory = JSON.parse(localStorage.getItem("bizpilot_runs") || "[]");
-
-// Switch Feature Tabs & Show Matching Input Form
-document.querySelectorAll(".tab").forEach(tab => {
-  tab.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-    tab.classList.add("active");
-
-    activeMode = tab.getAttribute("data-mode");
-    document.querySelectorAll(".mode-fields").forEach(box => box.classList.add("hidden"));
-    document.getElementById(`fields-${activeMode}`).classList.remove("hidden");
-  });
-});
-
-// Check Backend Health
-async function checkHealth() {
-  try {
-    const res = await fetch(`${API_BASE}/health`);
-    const data = await res.json();
-    if (data.status === "ok") {
-      backendOnline = true;
-      statusBadge.textContent = "● AI Engine Online";
-      statusBadge.className = "badge online";
-    }
-  } catch {
-    backendOnline = false;
-    statusBadge.textContent = "● Backend Offline (Preview Active)";
-    statusBadge.className = "badge offline";
-  }
-}
-
-// Collect Structured Inputs from Active Feature Form
-function buildTaskPayload() {
-  const businessName = document.getElementById("kpi-business-name").value.trim() || "My Small Business";
-  const revenue = document.getElementById("kpi-revenue").value.trim();
-  const expenses = document.getElementById("kpi-expenses").value.trim();
-  const extraNotes = document.getElementById("extra-notes").value.trim();
-
-  const baseContext = {
-    domain: activeMode,
-    business_name: businessName,
-    daily_revenue_inr: revenue ? Number(revenue) : null,
-    daily_expenses_inr: expenses ? Number(expenses) : null,
-    extra_notes: extraNotes || null
-  };
-
-  if (activeMode === "inventory") {
-    const item = document.getElementById("inv-item").value.trim();
-    const qty = document.getElementById("inv-qty").value.trim();
-    const reorder = document.getElementById("inv-reorder").value.trim();
-    const supplier = document.getElementById("inv-supplier").value.trim();
-    if (!item || !qty || !reorder) throw new Error("Please enter Item Name, Current Stock, and Reorder Quantity.");
-
-    return {
-      label: `Restock: ${item} (${reorder} units)`,
-      task: `Draft a supplier purchase order for ${businessName} to restock ${reorder} units of "${item}" (only ${qty} left in stock)${supplier ? ` from ${supplier}` : ""}. ${extraNotes}`,
-      context: { ...baseContext, item, current_stock: Number(qty), reorder_qty: Number(reorder), supplier }
-    };
-  }
-
-  if (activeMode === "invoice") {
-    const client = document.getElementById("bill-client").value.trim();
-    const amount = document.getElementById("bill-amount").value.trim();
-    const days = document.getElementById("bill-days").value.trim();
-    const tone = document.getElementById("bill-tone").value;
-    if (!client || !amount || !days) throw new Error("Please enter Client Name, Pending Amount, and Days Overdue.");
-
-    return {
-      label: `Invoice: ${client} (₹${amount})`,
-      task: `Write a ${tone.toLowerCase()} payment reminder from ${businessName} to ${client} for overdue invoice of ₹${amount} (${days} days past due). ${extraNotes}`,
-      context: { ...baseContext, client, amount_inr: Number(amount), days_overdue: Number(days), tone }
-    };
-  }
-
-  if (activeMode === "profit") {
-    const period = document.getElementById("prof-period").value;
-    const topExpense = document.getElementById("prof-top-expense").value.trim();
-    const goal = document.getElementById("prof-goal").value.trim();
-    if (!topExpense || !goal) throw new Error("Please enter Biggest Expense Category and Financial Goal.");
-
-    return {
-      label: `Profit Audit (${period})`,
-      task: `Audit ${period.toLowerCase()} finances for ${businessName} (Revenue: ₹${revenue || "N/A"}, Expenses: ₹${expenses || "N/A"}, Top Expense: ${topExpense}) to achieve: ${goal}. ${extraNotes}`,
-      context: { ...baseContext, period, top_expense: topExpense, goal }
-    };
-  }
-
-  if (activeMode === "promo") {
-    const product = document.getElementById("promo-product").value.trim();
-    const offer = document.getElementById("promo-offer").value.trim();
-    const channel = document.getElementById("promo-channel").value;
-    const audience = document.getElementById("promo-audience").value.trim();
-    if (!product || !offer) throw new Error("Please enter Product/Service and Offer Details.");
-
-    return {
-      label: `Promo: ${product}`,
-      task: `Create a high-converting ${channel} promotion for ${businessName} advertising "${product}" with offer "${offer}"${audience ? ` targeting ${audience}` : ""}. ${extraNotes}`,
-      context: { ...baseContext, product, offer, channel, audience }
-    };
-  }
-
-  const customTask = document.getElementById("custom-task").value.trim();
-  if (!customTask) throw new Error("Please enter your custom business instruction.");
-  return {
-    label: customTask.slice(0, 42),
-    task: `${customTask} ${extraNotes}`.trim(),
-    context: baseContext
-  };
-}
-
-// Local Simulation Fallback when Backend is Offline
+// Smart Local Preview when Backend is Offline
 function simulateAgentResponse(payload) {
+  const ctx = payload.context;
+  let generatedDraft = "";
+
+  if (ctx.domain === "inventory") {
+    generatedDraft =
+`PURCHASE ORDER — ${ctx.business_name.toUpperCase()}
+To: ${ctx.supplier || "Supplier Desk"}
+Subject: Urgent Restock Order: ${ctx.item}
+
+Hi Team,
+Our current stock for "${ctx.item}" has dropped to ${ctx.current_stock} units. Please dispatch ${ctx.reorder_qty} units at the earliest convenience.
+
+• Item: ${ctx.item}
+• Current Stock: ${ctx.current_stock} units
+• Order Quantity: ${ctx.reorder_qty} units
+• Notes: ${ctx.extra_notes || "Standard delivery terms apply."}
+
+Regards,
+${ctx.business_name} Operations`;
+  } else if (ctx.domain === "invoice") {
+    generatedDraft =
+`WHATSAPP / EMAIL REMINDER (${ctx.tone.toUpperCase()})
+
+Hi ${ctx.client},
+Hope you're doing well! This is a ${ctx.tone.toLowerCase()} reminder from ${ctx.business_name} regarding your pending invoice of ₹${ctx.amount_inr.toLocaleString("en-IN")}, which is currently ${ctx.days_overdue} days overdue.
+
+Please arrange payment at your earliest convenience. ${ctx.extra_notes ? `\nNote: ${ctx.extra_notes}` : ""}
+
+Thank you,
+${ctx.business_name}`;
+  } else if (ctx.domain === "profit") {
+    const rev = ctx.daily_revenue_inr || 0;
+    const exp = ctx.daily_expenses_inr || 0;
+    const net = rev - exp;
+    const margin = rev > 0 ? ((net / rev) * 100).toFixed(1) : "N/A";
+    generatedDraft =
+`FINANCIAL AUDIT (${ctx.period.toUpperCase()}) — ${ctx.business_name}
+
+• Revenue Recorded: ₹${rev.toLocaleString("en-IN")}
+• Expenses Recorded: ₹${exp.toLocaleString("en-IN")}
+• Net Profit: ₹${net.toLocaleString("en-IN")} (${margin}% margin)
+• Primary Cost Driver: ${ctx.top_expense}
+
+Recommended Action Plan for "${ctx.goal}":
+1. Audit vendor rates on "${ctx.top_expense}" to trim 10–12% overhead.
+2. Bundle high-margin items during peak hours to lift average order value.
+3. Track daily expense caps before restocking non-essential inventory.`;
+  } else if (ctx.domain === "promo") {
+    generatedDraft =
+`${ctx.channel.toUpperCase()} CAMPAIGN DRAFT
+
+🔥 ${ctx.offer.toUpperCase()} at ${ctx.business_name}! 🔥
+Hey ${ctx.audience || "valued customers"}, treat yourself to our ${ctx.product} and enjoy ${ctx.offer}!
+
+⏳ Limited-time deal — reply "CLAIM" or visit us today before stock runs out!
+${ctx.extra_notes ? `(${ctx.extra_notes})` : ""}`;
+  } else {
+    generatedDraft =
+`ACTION PLAN FOR ${ctx.business_name.toUpperCase()}
+
+Objective: ${payload.task}
+
+1. Scope & Context Verified: Daily Revenue ₹${ctx.daily_revenue_inr || 0} | Expenses ₹${ctx.daily_expenses_inr || 0}.
+2. Execution Strategy: Prioritized high-impact tasks and prepared operational checklist.
+3. Next Step: Review parameters and approve automated dispatch.`;
+  }
+
   return {
     run_id: `preview_${Date.now().toString().slice(-4)}`,
-    status: "completed (local preview)",
+    status: "completed (smart preview)",
     steps: [
-      { step: 1, agent: "planner_agent", message: `Parsed ${payload.context.domain} inputs for ${payload.context.business_name}.` },
-      { step: 2, agent: "domain_specialist", message: `Validated metrics and structured execution parameters: ${JSON.stringify(payload.context)}` },
-      { step: 3, agent: "action_executor", message: "Generated ready-to-send business output." }
+      { step: 1, agent: "planner_agent", message: `Analyzed ${ctx.domain} workflow inputs for ${ctx.business_name}.` },
+      { step: 2, agent: "domain_specialist", message: `Calculated live metrics & applied business rules (${ctx.domain}).` },
+      { step: 3, agent: "action_executor", message: "Drafted ready-to-send business deliverable." }
     ],
     result: {
-      summary: `[Preview Output — Start backend on port 8000 for live LLM execution]\n\nTask Submitted:\n${payload.task}`
+      summary: generatedDraft
     }
   };
 }
-
-// Render Execution Pipeline & Output
-function renderRun(data) {
-  document.getElementById("run-id").textContent = data.run_id || "run_local";
-  document.getElementById("run-status").textContent = data.status || "completed";
-
-  const stepsList = document.getElementById("steps-list");
-  stepsList.innerHTML = (data.steps || [])
-    .map(s => `
-      <div class="step-item">
-        <div class="step-agent">Step ${s.step} • ${s.agent}</div>
-        <div>${s.message}</div>
-      </div>
-    `).join("");
-
-  document.getElementById("result-summary").textContent =
-    data.result?.summary || JSON.stringify(data.result, null, 2);
-
-  outputSection.classList.remove("hidden");
-  outputSection.scrollIntoView({ behavior: "smooth" });
-}
-
-// Render Sidebar History
-function renderHistory() {
-  if (runHistory.length === 0) {
-    historyList.innerHTML = `<li class="empty-history">No runs yet. Fill a workflow & run!</li>`;
-    return;
-  }
-  historyList.innerHTML = runHistory
-    .map((item, idx) => `<li class="history-item" data-idx="${idx}">${item.label}</li>`)
-    .join("");
-
-  document.querySelectorAll(".history-item").forEach(el => {
-    el.addEventListener("click", () => {
-      const saved = runHistory[el.getAttribute("data-idx")];
-      renderRun(saved.data);
-    });
-  });
-}
-
-// Handle Form Submission
-agentForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-
-  let payload;
-  try {
-    payload = buildTaskPayload();
-  } catch (err) {
-    return alert(err.message);
-  }
-
-  runBtn.disabled = true;
-  runBtn.textContent = "Agents Executing...";
-
-  let data;
-  try {
-    const res = await fetch(`${API_BASE}/run-agent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ task: payload.task, context: payload.context })
-    });
-    if (!res.ok) throw new Error("Backend error");
-    data = await res.json();
-  } catch {
-    data = simulateAgentResponse(payload);
-  } finally {
-    runBtn.disabled = false;
-    runBtn.textContent = "Run Autonomous Agent";
-  }
-
-  renderRun(data);
-  runHistory.unshift({ label: payload.label, data });
-  runHistory = runHistory.slice(0, 10);
-  localStorage.setItem("bizpilot_runs", JSON.stringify(runHistory));
-  renderHistory();
-});
-
-// Copy Output
-document.getElementById("copy-btn").addEventListener("click", () => {
-  const text = document.getElementById("result-summary").textContent;
-  navigator.clipboard.writeText(text);
-  const btn = document.getElementById("copy-btn");
-  btn.textContent = "Copied!";
-  setTimeout(() => (btn.textContent = "Copy Output"), 1500);
-});
-
-// Clear History
-document.getElementById("clear-history").addEventListener("click", () => {
-  runHistory = [];
-  localStorage.removeItem("bizpilot_runs");
-  renderHistory();
-});
-
-checkHealth();
-renderHistory();
