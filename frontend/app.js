@@ -1,3 +1,96 @@
+const API_BASE = "http://localhost:8000";
+
+const defaultState = {
+  customers: [
+    { name: "Aarav Retail", phone: "+91 98450 11223", city: "Tumakuru", due: 0 },
+    { name: "Meera Stores", phone: "+91 98450 44556", city: "Bengaluru", due: 18600 },
+    { name: "Sharma Supermart", phone: "+91 98450 33221", city: "Hubballi", due: 0 },
+    { name: "Patel Provision", phone: "+91 98450 77889", city: "Mysuru", due: 27200 }
+  ],
+  suppliers: [
+    { name: "Annapurna Agro", cat: "Pantry staples", contact: "+91 99001 22334", days: 2 },
+    { name: "Coorg Roasters", cat: "Beverages", contact: "orders@coorg.in", days: 3 }
+  ],
+  products: [
+    { name: "Rock Salt · 1 kg", cat: "Pantry staples", price: 45, stock: 64, min: 20 },
+    { name: "Basmati Rice · 5 kg", cat: "Pantry staples", price: 480, stock: 18, min: 35 },
+    { name: "Sunflower Oil · 1 L", cat: "Pantry staples", price: 145, stock: 9, min: 25 },
+    { name: "Assam Tea · 250 g", cat: "Beverages", price: 120, stock: 11, min: 24 },
+    { name: "Toor Dal · 1 kg", cat: "Pantry staples", price: 160, stock: 14, min: 22 },
+    { name: "Instant Coffee · 100 g", cat: "Beverages", price: 210, stock: 0, min: 15 }
+  ],
+  movements: [
+    { date: "9 Dec", product: "Rock Salt · 1 kg", type: "IN", qty: 30, note: "PO-201 Restock" }
+  ],
+  invoices: [
+    { id: "TXN-1048", client: "Aarav Retail", amount: 12450, status: "Paid", date: "9 Dec" },
+    { id: "TXN-1047", client: "Meera Stores", amount: 18600, status: "Pending", date: "9 Dec" },
+    { id: "TXN-1046", client: "Sharma Supermart", amount: 8420, status: "Paid", date: "8 Dec" },
+    { id: "TXN-1045", client: "Patel Provision", amount: 27200, status: "Overdue", date: "6 Dec" }
+  ],
+  orders: [
+    { id: "PO-201", supplier: "Annapurna Agro", item: "Basmati Rice · 5 kg x 52", cost: 24960, status: "Pending" }
+  ],
+  payments: [
+    { party: "Aarav Retail", mode: "UPI", dir: "Received", amount: 12450 }
+  ],
+  accounts: [
+    { title: "Warehouse Electricity", cat: "Rent & Utilities", amount: 4200 }
+  ],
+  recovery: [
+    { type: "Overdue Invoice Recovery", target: "Patel Provision", value: 27200, action: "WhatsApp Reminder Queued" }
+  ],
+  network: [
+    { store: "Sri Lakshmi Mart", action: "Request Stock", item: "Basmati Rice · 5 kg x 10", status: "Active" }
+  ],
+  audit: [
+    { time: "9 Dec, 10:30 PM", actor: "John Doe", module: "Workspace", details: "Initialized Stockify Business Overview" }
+  ]
+};
+
+let state = JSON.parse(localStorage.getItem("stockify_v2")) || defaultState;
+
+function logAudit(module, details, actor = "John Doe") {
+  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  state.audit.unshift({ time: `9 Dec, ${time}`, actor, module, details });
+}
+
+function saveState() {
+  localStorage.setItem("stockify_v2", JSON.stringify(state));
+  renderAll();
+}
+
+// Sidebar Collapse & Navigation
+document.getElementById("collapse-sidebar").addEventListener("click", () => {
+  document.getElementById("sidebar").classList.toggle("collapsed");
+});
+
+function switchView(viewName) {
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === viewName));
+  document.querySelectorAll(".view-section").forEach(sec => sec.classList.add("hidden"));
+  document.getElementById(`view-${viewName}`).classList.remove("hidden");
+}
+
+document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => switchView(btn.dataset.view)));
+document.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => switchView(btn.dataset.jump)));
+document.getElementById("notif-btn").addEventListener("click", () => switchView("products"));
+
+// Backend Health Check
+async function checkBackend() {
+  const badge = document.getElementById("backend-badge");
+  try {
+    const res = await fetch(`${API_BASE}/health`);
+    const data = await res.json();
+    if (data.status === "ok") {
+      badge.textContent = "● AI Engine Online";
+      badge.className = "status-pill online";
+    }
+  } catch {
+    badge.textContent = "● Local Workspace";
+    badge.className = "status-pill offline";
+  }
+}
+
 // Sales Performance Smooth Area Chart with Y-Axis & Hover Tooltips
 const chartData = {
   daily: {
@@ -57,87 +150,4 @@ function renderChart(range = "monthly") {
   const rightX = 650;
   const topY = 20;
   const bottomY = 205;
-  const chartH = bottomY - topY;
-  const stepX = (rightX - leftPad) / (d.labels.length - 1);
-
-  const coordsS = d.sales.map((v, i) => [
-    Math.round(leftPad + i * stepX),
-    Math.round(bottomY - (v / d.maxVal) * chartH)
-  ]);
-  const coordsP = d.purch.map((v, i) => [
-    Math.round(leftPad + i * stepX),
-    Math.round(bottomY - (v / d.maxVal) * chartH)
-  ]);
-
-  const pathSales = buildSmoothPath(coordsS);
-  const pathPurch = buildSmoothPath(coordsP);
-  const areaSales = `${pathSales} L ${coordsS[coordsS.length - 1][0]} ${bottomY} L ${coordsS[0][0]} ${bottomY} Z`;
-
-  // Horizontal Gridlines + Y-Axis Labels
-  const gridHtml = d.yLabels.map((lbl, idx) => {
-    const y = Math.round(bottomY - (idx / (d.yLabels.length - 1)) * chartH);
-    return `
-      <line x1="${leftPad}" y1="${y}" x2="${rightX}" y2="${y}" stroke="#23322c" stroke-dasharray="${idx === 0 ? "0" : "4,4"}" />
-      <text x="${leftPad - 10}" y="${y + 4}" fill="#9ca3af" font-size="11" text-anchor="end">${lbl}</text>
-    `;
-  }).join("");
-
-  // X-Axis Labels + Interactive Hover Columns
-  const colsHtml = d.labels.map((lbl, i) => {
-    const [x, yS] = coordsS[i];
-    const [, yP] = coordsP[i];
-    return `
-      <text x="${x}" y="228" fill="#9ca3af" font-size="11" text-anchor="middle">${lbl}</text>
-      <circle cx="${x}" cy="${yS}" r="4.5" fill="#10b981" stroke="#0c1310" stroke-width="2" />
-      <circle cx="${x}" cy="${yP}" r="3.5" fill="#9ca3af" stroke="#0c1310" stroke-width="1.5" />
-      <rect class="hover-col" data-idx="${i}" x="${x - stepX / 2}" y="${topY}" width="${stepX}" height="${chartH}" fill="transparent" style="cursor:pointer;" />
-    `;
-  }).join("");
-
-  const svg = document.getElementById("sales-svg");
-  svg.innerHTML = `
-    <defs>
-      <linearGradient id="emeraldGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#10b981" stop-opacity="0.35" />
-        <stop offset="100%" stop-color="#10b981" stop-opacity="0.0" />
-      </linearGradient>
-    </defs>
-    ${gridHtml}
-    <path d="${areaSales}" fill="url(#emeraldGrad)" />
-    <path d="${pathSales}" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" />
-    <path d="${pathPurch}" fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="5,5" stroke-linecap="round" />
-    <line id="hover-guide" x1="0" y1="${topY}" x2="0" y2="${bottomY}" stroke="#10b981" stroke-width="1" stroke-dasharray="3,3" opacity="0" />
-    ${colsHtml}
-  `;
-
-  // Wire up interactive tooltips
-  const tooltip = document.getElementById("chart-tooltip");
-  const guide = document.getElementById("hover-guide");
-  const container = document.getElementById("chart-container");
-
-  svg.querySelectorAll(".hover-col").forEach(rect => {
-    rect.addEventListener("mouseenter", () => {
-      const i = Number(rect.dataset.idx);
-      const [x, yS] = coordsS[i];
-      guide.setAttribute("x1", x);
-      guide.setAttribute("x2", x);
-      guide.setAttribute("opacity", "1");
-
-      const pctX = (x / 680) * container.clientWidth;
-      const pctY = (yS / 240) * container.clientHeight;
-      tooltip.style.left = `${pctX}px`;
-      tooltip.style.top = `${pctY}px`;
-      tooltip.innerHTML = `
-        <strong>${d.labels[i]} Performance</strong>
-        <div>● Sales: ₹${d.sales[i]}${d.unit}</div>
-        <div style="color:#9ca3af;">● Purchases: ₹${d.purch[i]}${d.unit}</div>
-      `;
-      tooltip.classList.remove("hidden");
-    });
-
-    rect.addEventListener("mouseleave", () => {
-      guide.setAttribute("opacity", "0");
-      tooltip.classList.add("hidden");
-    });
-  });
-}
+  const chart
