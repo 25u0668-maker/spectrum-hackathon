@@ -3,22 +3,97 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Stockify</title>
+  <title>BizPilot 360 | Agentic AI for Small Business</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header>
-    <h1>Stockify</h1>
-  </header>
+  <div class="layout">
+    <!-- Left Sidebar: Recent Runs History -->
+    <aside class="sidebar">
+      <div class="brand">
+        <h2>BizPilot 360</h2>
+        <span class="tag">SA03 • SME Copilot</span>
+      </div>
+      <div class="history-header">
+        <span>Recent Agent Runs</span>
+        <button id="clear-history" class="text-btn">Clear</button>
+      </div>
+      <ul id="history-list" class="history-list">
+        <li class="empty-history">No runs yet. Try a playbook!</li>
+      </ul>
+    </aside>
 
-  <main id="app">
-    <section id="kpis"></section>
-    <section id="inventory"></section>
-    <section id="invoices"></section>
-    <section id="alerts"></section>
-    <section id="agent-runner"></section>
-  </main>
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1>Operations Command Center</h1>
+          <p class="subtitle">Autonomous multi-agent execution for small businesses</p>
+        </div>
+        <span id="status-badge" class="badge offline">● Checking AI Engine...</span>
+      </header>
 
+      <!-- 1. Business Overview KPIs -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Today's Revenue</span>
+          <strong class="kpi-value">₹24,850</strong>
+          <span class="kpi-trend up">+12% vs yesterday</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Low Stock Alerts</span>
+          <strong class="kpi-value">3 Items</strong>
+          <span class="kpi-trend warn">Reorder pending</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Overdue Invoices</span>
+          <strong class="kpi-value">₹8,200</strong>
+          <span class="kpi-trend">2 clients pending</span>
+        </div>
+      </section>
+
+      <!-- 2. Task & Playbook Trigger Panel -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Assign Business Goal</h2>
+          <select id="domain-select" aria-label="Business Domain">
+            <option value="general">Domain: All Operations</option>
+            <option value="inventory">Domain: Inventory & Suppliers</option>
+            <option value="finance">Domain: Invoices & Cashflow</option>
+            <option value="marketing">Domain: Customer Follow-ups</option>
+          </select>
+        </div>
+
+        <div class="quick-actions">
+          <button type="button" class="chip" data-domain="inventory" data-task="Audit low-stock inventory and draft purchase orders for suppliers">📦 Restock Low Inventory</button>
+          <button type="button" class="chip" data-domain="finance" data-task="Analyze today's sales and expenses, then summarize net profit">📊 Daily Profit Report</button>
+          <button type="button" class="chip" data-domain="finance" data-task="Find overdue customer invoices and draft polite payment reminders">💸 Chase Overdue Invoices</button>
+          <button type="button" class="chip" data-domain="marketing" data-task="Create a weekend promotional offer message for repeat customers">📣 Weekend Promo Draft</button>
+        </div>
+
+        <textarea id="task-input" rows="3" placeholder="Describe any business task for the autonomous agent..."></textarea>
+        <button id="run-btn" class="primary-btn">Run Autonomous Agent</button>
+      </section>
+
+      <!-- 3 & 4. Agent Reasoning Timeline + Actionable Output -->
+      <section id="output-section" class="card hidden">
+        <div class="output-header">
+          <h2>Agent Execution Pipeline</h2>
+          <span class="run-meta">Run ID: <code id="run-id"></code> • Status: <strong id="run-status"></strong></span>
+        </div>
+
+        <div id="steps-list" class="steps-timeline"></div>
+
+        <div class="result-box">
+          <div class="result-head">
+            <h3>Executive Summary & Action Output</h3>
+            <button id="copy-btn" class="copy-btn">Copy Output</button>
+          </div>
+          <p id="result-summary"></p>
+        </div>
+      </section>
+    </main>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>
