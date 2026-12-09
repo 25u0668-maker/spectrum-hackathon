@@ -2,7 +2,14 @@
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Any
+from pathlib import Path
+import sys
 import uuid
+
+# Allow importing `ai_engine` from the repository root
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from db import (
     init_db,
@@ -53,17 +60,87 @@ def on_startup():
     init_db()
 
 
-def run_external_agent(task: str, context: dict):
+def _normalize_inventory(raw_items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    normalized: list[dict[str, Any]] = []
+    for item in raw_items or []:
+        name = item.get("name") or item.get("item") or item.get("sku") or "Unknown Item"
+        stock = item.get("current_stock")
+        if stock is None:
+            stock = item.get("stock", item.get("quantity", 0))
+        daily_usage = item.get("daily_usage")
+        if daily_usage is None:
+            daily_usage = item.get("avg_daily_usage", item.get("usage", 2))
+        normalized.append({
+            **item,
+            "name": name,
+            "current_stock": float(stock or 0),
+            "daily_usage": float(daily_usage or 0),
+        })
+    return normalized
+
+
+def build_agent_context(req_context: dict[str, Any], task: str) -> dict[str, Any]:
+    db_inventory = _normalize_inventory(get_inventory())
+    ctx_inventory = _normalize_inventory(req_context.get("inventory", [])) if req_context else []
+    inventory = ctx_inventory if ctx_inventory else db_inventory
+
+    suppliers = (req_context or {}).get("suppliers") or [
+        {"item": inv["name"], "delay_days": 2} for inv in inventory
+    ]
+
+    merged: dict[str, Any] = {
+        "task": task,
+        "dashboard": get_dashboard_summary(),
+        "inventory": inventory,
+        "suppliers": suppliers,
+        "low_stock_alerts": get_low_stock_items(),
+        "invoices": get_invoices(),
+        "sales": get_sales(),
+    }
+    if req_context:
+        merged.update(req_context)
+        merged["inventory"] = inventory
+        merged["suppliers"] = suppliers
+    return merged
+
+
+def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | None:
     try:
-        from agents.runner import execute_agent  # type: ignore
-        return execute_agent(task, context)
+        from ai_engine.risk_agent import analyze_business_risks
+        from ai_engine.analyst_agent import analyze_business
+        from ai_engine.simulation_agent import simulate_business_scenario
+        from ai_engine.recovery_agent import generate_recovery_plan
     except ImportError:
         return None
 
+    agent_ctx = build_agent_context(context, task)
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
+    risk_out = analyze_business_risks(agent_ctx)
+    analyst_out = analyze_business(risk_out)
+    sim_out = simulate_business_scenario(
+        agent_ctx,
+        extra_delay=float((context or {}).get("extra_delay", 1)),
+        usage_increase=float((context or {}).get("usage_increase", 15)),
+    )
+    recovery_out = generate_recovery_plan(risk_out)
+
+    steps = [
+        f"Risk Detection Agent found {risk_out.get('total_risks', 0)} risk(s) (level: {risk_out.get('risk_level', 'LOW')})",
+        f"Business Analyst generated summary: {analyst_out.get('summary', 'Analysis complete')}",
+        "Simulation Agent modeled demand and supplier delay scenario",
+        f"Recovery Agent prepared {recovery_out.get('total_recovery_plans', 0)} recovery plan(s)",
+    ]
+
+    result: dict[str, Any] = {
+        "summary": analyst_out.get("summary", f"Completed analysis for: {task}"),
+        "risk_detection": risk_out,
+        "business_analyst": analyst_out,
+        "simulation": sim_out,
+        "recovery": recovery_out,
+    }
+
+    return {"steps": steps, "result": result}
+
 
 @app.get("/")
 def root():
@@ -85,6 +162,11 @@ def root():
             "/reset-demo",
         ],
     }
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 
 @app.post("/run-agent")
