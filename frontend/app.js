@@ -529,12 +529,18 @@ if ($("form-agents")) {
       current_stock: Math.min(Number(item.stock ?? 2), 2),
       daily_usage: 2
     }));
+    const activeInvoices = (Array.isArray(state.invoices) && state.invoices.length > 0) ? state.invoices : defaultState.invoices;
+    const derivedSales = (Array.isArray(state.sales) && state.sales.length > 0)
+      ? state.sales
+      : ((Array.isArray(state.payments) && state.payments.length > 0)
+          ? state.payments.map(pm => ({ party: pm.party, amount: pm.amount, mode: pm.mode }))
+          : (salesData?.monthly?.sales || []).map((amt, idx) => ({ month: (salesData?.monthly?.labels || [])[idx] || `M${idx + 1}`, amount: amt })));
     const context = {
       inventory: riskInventory,
       low_stock_items: lowStockItems,
-      invoices: state.invoices || [],
-      sales: state.sales || [],
-      unpaid_invoices: (state.invoices || []).filter(i => i.status !== "Paid"),
+      invoices: activeInvoices,
+      sales: derivedSales,
+      unpaid_invoices: activeInvoices.filter(i => i.status !== "Paid"),
       suppliers: riskInventory.map(inv => ({
         item: inv.name,
         delay_days: maxSupplierDays
