@@ -7,8 +7,10 @@ import sys
 import uuid
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+BACKEND_DIR = Path(__file__).resolve().parent
+for _p in (str(REPO_ROOT), str(BACKEND_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from db import (
     init_db,
@@ -111,16 +113,46 @@ def build_agent_context(req_context: dict[str, Any], task: str) -> dict[str, Any
     return merged
 
 
+def compute_weekly_profit(agent_ctx: dict[str, Any]) -> float:
+    sales_total = 0.0
+    for row in (agent_ctx.get("sales") or []):
+        if isinstance(row, dict):
+            val = row.get("amount") if row.get("amount") is not None else row.get("total")
+            if isinstance(val, (int, float)):
+                sales_total += float(val)
+    if sales_total == 0.0:
+        dash = agent_ctx.get("dashboard") or {}
+        if isinstance(dash.get("total_sales"), (int, float)):
+            sales_total = float(dash["total_sales"])
+
+    expenses_total = 0.0
+    for acc in (agent_ctx.get("accounts") or []):
+        if isinstance(acc, dict) and isinstance(acc.get("amount"), (int, float)):
+            expenses_total += float(acc["amount"])
+
+    inv_val = 0.0
+    for inv in (agent_ctx.get("inventory") or []):
+        if isinstance(inv, dict):
+            stock = inv.get("stock") if inv.get("stock") is not None else inv.get("quantity", 0)
+            price = inv.get("price") if inv.get("price") is not None else inv.get("unit_price", 0)
+            if isinstance(stock, (int, float)) and isinstance(price, (int, float)):
+                inv_val += float(stock) * float(price)
+
+    return round((sales_total + inv_val * 0.1) - expenses_total, 2)
+
+
 def build_customer_notifications(
     low_stock: list[dict[str, Any]], invoices: list[dict[str, Any]]
 ) -> list[dict[str, str]]:
     if not low_stock:
         return []
     recent_customer = (
-        invoices[0].get("customer") or invoices[0].get("customer_name")
+        invoices[0].get("customer")
+        or invoices[0].get("customer_name")
+        or invoices[0].get("client")
         if invoices
         else "Valued Customer"
-    )
+    ) or "Valued Customer"
     drafts: list[dict[str, str]] = []
     for item in low_stock:
         sku = item.get("sku", "ITEM")
@@ -161,19 +193,27 @@ def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | N
         agent_ctx.get("invoices", []),
     )
 
+    weekly_profit = compute_weekly_profit(agent_ctx)
+    profit_tag = f"Weekly profit: ₹{weekly_profit:,.2f}"
+    base_summary = analyst_out.get("summary", f"Completed analysis for: {task}")
+    if any(k in (task or "").lower() for k in ("profit", "audit", "expense", "margin")):
+        base_summary = f"{profit_tag} — {base_summary}"
+
     steps = [
         f"Risk Detection Agent found {risk_out.get('total_risks', 0)} risk(s) (level: {risk_out.get('risk_level', 'LOW')})",
-        f"Business Analyst generated summary: {analyst_out.get('summary', 'Analysis complete')}",
+        f"Business Analyst generated summary: {base_summary}",
         "Simulation Agent modeled demand and supplier delay scenario",
         f"Recovery Agent prepared {recovery_out.get('total_recovery_plans', 0)} recovery plan(s)",
     ]
 
     result: dict[str, Any] = {
         "summary": (
-            f"{analyst_out.get('summary', f'Completed analysis for: {task}')} | "
+            f"{base_summary} | "
             f"Unpaid invoices: {len([i for i in (agent_ctx.get('invoices') or []) if str(i.get('status', '')).lower() != 'paid'])} | "
-            f"Sales entries: {len(agent_ctx.get('sales') or [])}"
+            f"Sales entries: {len(agent_ctx.get('sales') or [])} | "
+            f"{profit_tag}"
         ),
+        "weekly_profit": weekly_profit,
         "risk_detection": risk_out,
         "business_analyst": analyst_out,
         "simulation": sim_out,
