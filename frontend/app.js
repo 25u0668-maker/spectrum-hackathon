@@ -1,4 +1,4 @@
-const API_BASE = "http://127.0.0.1:8002";
+const API_BASE = "http://127.0.0.1:8000";
 
 const defaultState = {
   customers: [
@@ -744,7 +744,7 @@ function updateCommandTelemetry() {
   }
 }
 
-function executeAICommand(rawCmd) {
+async function executeAICommand(rawCmd) {
   const cmd = rawCmd.trim();
   const lower = cmd.toLowerCase();
   const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
