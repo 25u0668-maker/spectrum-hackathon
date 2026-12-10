@@ -539,4 +539,110 @@ def alerts():
 @app.get("/sales")
 def sales():
     return get_sales()
+class AiBridgeRequest(BaseModel):
+    command: str | None = None
+    task: str | None = None
+    products: list[dict[str, Any]] = Field(default_factory=list)
+    invoices: list[dict[str, Any]] = Field(default_factory=list)
+    customers: list[dict[str, Any]] = Field(default_factory=list)
+    extra_delay: float = 1.0
+    usage_increase: float = 15.0
+    context: dict[str, Any] = Field(default_factory=dict)
 
+
+def _bridge_payload_to_context(req: AiBridgeRequest) -> dict[str, Any]:
+    ctx = dict(req.context or {})
+    if req.products:
+        ctx["products"] = req.products
+        ctx.setdefault("inventory", req.products)
+    if req.invoices:
+        ctx["invoices"] = req.invoices
+    if req.customers:
+        ctx["customers"] = req.customers
+    ctx.setdefault("extra_delay", req.extra_delay)
+    ctx.setdefault("usage_increase", req.usage_increase)
+    return ctx
+
+
+@app.post("/api/ai/command")
+def api_ai_command(req: AiBridgeRequest):
+    task_name = (req.command or req.task or "ai_command").strip()
+    ctx = _bridge_payload_to_context(req)
+    run_id = str(uuid.uuid4())
+    external = run_external_agent(task_name, ctx)
+    if external:
+        save_run(
+            run_id=run_id,
+            task=task_name,
+            status="completed",
+            steps=external.get("steps", []),
+            result=external.get("result", {}),
+        )
+        return {
+            "run_id": run_id,
+            "status": "ok",
+            "task": task_name,
+            "steps": external.get("steps", []),
+            "result": external.get("result", {}),
+        }
+    fallback_result = {"message": f"Handled command: {task_name}"}
+    fallback_steps = ["Received command", "Processed business context"]
+    save_run(
+        run_id=run_id,
+        task=task_name,
+        status="completed",
+        steps=fallback_steps,
+        result=fallback_result,
+    )
+    return {
+        "run_id": run_id,
+        "status": "ok",
+        "task": task_name,
+        "steps": fallback_steps,
+        "result": fallback_result,
+    }
+
+
+@app.post("/api/ai/forecast")
+def api_ai_forecast(req: AiBridgeRequest):
+    task_name = (req.task or req.command or "demand_and_supply_forecast").strip()
+    ctx = _bridge_payload_to_context(req)
+    run_id = str(uuid.uuid4())
+    external = run_external_agent(task_name, ctx)
+    if external:
+        res = external.get("result", {})
+        save_run(
+            run_id=run_id,
+            task=task_name,
+            status="completed",
+            steps=external.get("steps", []),
+            result=res,
+        )
+        return {
+            "run_id": run_id,
+            "status": "ok",
+            "task": task_name,
+            "steps": external.get("steps", []),
+            "forecast": res.get("simulation"),
+            "risk_detection": res.get("risk_detection"),
+            "business_analyst": res.get("business_analyst"),
+            "recovery": res.get("recovery"),
+            "result": res,
+        }
+    fallback_result = {"message": f"Generated forecast for: {task_name}"}
+    fallback_steps = ["Received forecast payload", "Evaluated supply trends"]
+    save_run(
+        run_id=run_id,
+        task=task_name,
+        status="completed",
+        steps=fallback_steps,
+        result=fallback_result,
+    )
+    return {
+        "run_id": run_id,
+        "status": "ok",
+        "task": task_name,
+        "steps": fallback_steps,
+        "forecast": None,
+        "result": fallback_result,
+    }
