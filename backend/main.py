@@ -277,13 +277,13 @@ def run_external_agent(task: str, context: dict[str, Any]) -> dict[str, Any] | N
     agent_ctx = build_agent_context(context, task)
 
     risk_out = analyze_business_risks(agent_ctx)
-    analyst_out = analyze_business(risk_out)
     sim_out = simulate_business_scenario(
         agent_ctx,
         extra_delay=float((context or {}).get("extra_delay", 1)),
         usage_increase=float((context or {}).get("usage_increase", 15)),
     )
-    recovery_out = generate_recovery_plan(risk_out)
+    analyst_out = analyze_business(risk_out, sim_out)
+    recovery_out = generate_recovery_plan(risk_out, sim_out)
     customer_notifications = build_customer_notifications(
         agent_ctx.get("low_stock_alerts", []),
         agent_ctx.get("invoices", []),
@@ -539,3 +539,4 @@ def alerts():
 @app.get("/sales")
 def sales():
     return get_sales()
+
