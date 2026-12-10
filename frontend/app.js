@@ -519,30 +519,6 @@ if ($("form-intelligence")) {
       `;
     }
 
-    let reportText = "";
-    try {
-      const res = await fetch(API_BASE + "/api/ai/forecast", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          products: state.products,
-          invoices: state.invoices,
-          customers: state.customers,
-          extra_delay: 1.0,
-          usage_increase: 15.0,
-          task: type,
-          command: param,
-          context: { low_stock_items: lowItems, unpaid_invoices: unpaidInvoices }
-        })
-      });
-      if (!res.ok) throw new Error();
-      const apiData = await res.json();
-      const summary = apiData.result?.summary || (typeof apiData.result === "string" ? apiData.result : JSON.stringify(apiData.result || {}, null, 2));
-      const forecastStr = typeof apiData.forecast === "string" ? apiData.forecast : JSON.stringify(apiData.forecast || {}, null, 2);
-      const riskStr = typeof apiData.risk_detection === "string" ? apiData.risk_detection : JSON.stringify(apiData.risk_detection || {}, null, 2);
-      const analystStr = typeof apiData.business_analyst === "string" ? apiData.business_analyst : JSON.stringify(apiData.business_analyst || {}, null, 2);
-      reportText = "[LIVE AI FORECAST • RUN " + (apiData.run_id || "API") + "]\n" + summary + "\n\n• FORECAST:\n" + forecastStr + "\n\n• RISK DETECTION:\n" + riskStr + "\n\n• BUSINESS ANALYST:\n" + analystStr;
-    } catch {
     const skuBreakdown = lowItems.length
       ? lowItems.map(p => `• ${p.name}: ${p.stock} units left (Min: ${p.min}) → Est. stockout in ${Math.max(1, Math.floor(p.stock / 4))} days | Recommended Reorder: ${Math.max(p.min * 2 - p.stock, 15)} units (₹${(Math.max(p.min * 2 - p.stock, 15) * p.price).toLocaleString("en-IN")})`).join("\n")
       : "• All catalog SKUs are safely above reorder thresholds.";
@@ -559,8 +535,6 @@ ${skuBreakdown}
 3. CASHFLOW & CREDIT ACTION:
    - Collecting ₹${unpaidSum.toLocaleString("en-IN")} across ${unpaidInvoices.length} unpaid invoices boosts immediate liquidity by ${Math.round((unpaidSum / Math.max(invValue, 1)) * 100)}%.`;
 
-    $("intel-output").textContent = reportText;
-    }
     $("intel-output").classList.remove("hidden");
     logAudit("AI Intelligence", `Computed live ${type} for "${param}"`, "Forecast Engine");
     saveState();
@@ -646,19 +620,7 @@ if ($("form-agents")) {
       const totalExpenses = state.accounts.reduce((a, b) => a + b.amount, 0);
       const paidRev = state.invoices.filter(i => i.status === "Paid").reduce((a, b) => a + b.amount, 0);
       const unpaidRev = state.invoices.filter(i => i.status !== "Paid").reduce((a, b) => a + b.amount, 0);
-      try {
-      const res = await fetch(API_BASE + "/api/ai/command", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ command: cmd, task: "command_center", products: state.products, invoices: state.invoices, customers: state.customers, extra_delay: 1.0, usage_increase: 15.0, context: {} })
-      });
-      if (!res.ok) throw new Error();
-      const apiData = await res.json();
-      const summary = apiData.result?.summary || (typeof apiData.result === "string" ? apiData.result : JSON.stringify(apiData.result || {}, null, 2));
-      reply = "🤖 [Run " + (apiData.run_id || "AI") + "] " + summary;
-      logAudit("AI Command Center", "Executed live backend command: " + cmd, "AI Command");
-    } catch {
-    const invVal = state.products.reduce((a, p) => a + p.price * p.stock, 0);
+      const invVal = state.products.reduce((a, p) => a + p.price * p.stock, 0);
       const grossProfit = weeklySales - weeklyPurch;
       const netProfit = grossProfit - totalExpenses;
       const marginPct = ((netProfit / Math.max(weeklySales, 1)) * 100).toFixed(1);
@@ -782,7 +744,7 @@ function updateCommandTelemetry() {
   }
 }
 
-async async function executeAICommand(rawCmd) {
+async function executeAICommand(rawCmd) {
   const cmd = rawCmd.trim();
   const lower = cmd.toLowerCase();
   const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
