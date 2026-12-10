@@ -8,7 +8,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Left Sidebar (All 14 Modules) -->
+    <!-- Left Sidebar (All 15 Modules) -->
     <aside class="sidebar" id="sidebar">
       <div class="brand-header">
         <div class="brand-left">
@@ -31,6 +31,7 @@
         <button class="nav-item" data-view="orders"><span>🛒</span> <b class="nav-lbl">Purchase Orders</b></button>
         <button class="nav-item" data-view="payments"><span>💳</span> <b class="nav-lbl">Payments</b></button>
         <button class="nav-item" data-view="accounts"><span>📖</span> <b class="nav-lbl">Accounts</b></button>
+        <button class="nav-item" data-view="command"><span>⚡</span> <b class="nav-lbl">AI Command Center</b></button>
         <button class="nav-item" data-view="intelligence"><span>✨</span> <b class="nav-lbl">AI Intelligence</b></button>
         <button class="nav-item" data-view="agents"><span>🤖</span> <b class="nav-lbl">AI Agents</b></button>
         <button class="nav-item" data-view="recovery"><span>♻️</span> <b class="nav-lbl">Recovery Centre</b></button>
@@ -43,11 +44,13 @@
     <div class="main-wrapper">
       <!-- Top Search & Controls Bar -->
       <header class="topbar">
-        <div class="search-wrap">
+        <div class="search-wrap" style="position:relative;">
           <span>🔍</span>
-          <input type="text" id="global-search" placeholder="Search products, customers, invoices..." />
+          <input type="text" id="global-search" placeholder="Search products, customers, invoices..." autocomplete="off" />
+          <div id="search-dropdown" class="hidden" style="position:absolute; top:112%; left:0; right:0; background:#121b17; border:1px solid #10b981; border-radius:10px; box-shadow:0 12px 28px rgba(0,0,0,0.65); z-index:100; max-height:320px; overflow-y:auto; padding:0.4rem;"></div>
         </div>
         <div class="topbar-right">
+          <button class="quick-add-btn" data-jump="command" title="Open AI Command Center (Ctrl+K)">⚡ AI Command</button>
           <span id="backend-badge" class="status-pill offline">● Local Workspace</span>
           <button class="icon-btn" id="notif-btn" title="Low Stock Alerts">🔔 <span class="badge-dot" id="alert-count">4</span></button>
           <button class="icon-btn" data-jump="audit" title="Audit Logs">⚙️</button>
@@ -68,7 +71,7 @@
           <div class="header-actions">
             <button class="quick-add-btn" data-jump="products">+ Add Product</button>
             <button class="quick-add-btn" data-jump="invoices">+ New Invoice</button>
-            <div class="date-pill">📅 9 Dec 2026 <span class="tag-chip">Live data</span></div>
+            <div class="date-pill">📅 10 Dec 2026 <span class="tag-chip">Live data</span></div>
           </div>
         </div>
 
@@ -217,7 +220,7 @@
       </main>
 
       <!-- ========================================================= -->
-      <!-- ALL 13 FEATURE PAGES (EVERY ONE TAKES STRUCTURED INPUT)   -->
+      <!-- ALL 14 FEATURE PAGES                                      -->
       <!-- ========================================================= -->
 
       <!-- VIEW 2: CUSTOMERS -->
@@ -372,6 +375,74 @@
         <section class="panel"><table class="data-table"><thead><tr><th>Description</th><th>Category</th><th>Amount</th></tr></thead><tbody id="tbody-accounts"></tbody></table></section>
       </main>
 
+      <!-- VIEW 15: AI COMMAND CENTER -->
+      <main class="content view-section hidden" id="view-command">
+        <div class="page-head">
+          <div>
+            <span class="workspace-tag">⚡ AUTONOMOUS OPERATIONS CONSOLE</span>
+            <h1>AI Command Center</h1>
+            <p class="muted">Execute multi-module business commands in plain English or launch 1-click AI playbooks</p>
+          </div>
+          <div class="date-pill">Shortcut: <span class="tag-chip">Ctrl + K</span></div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Business Health Score</span><span class="kpi-icon">⚡</span></div>
+            <div class="kpi-num" id="cmd-health-score">84 / 100</div>
+            <div class="kpi-sub"><span class="pill green" id="cmd-health-tag">Optimal Liquidity</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Capital at Risk</span><span class="kpi-icon warn">₹</span></div>
+            <div class="kpi-num" id="cmd-risk-amt">₹45,800</div>
+            <div class="kpi-sub"><span class="pill amber">Unpaid & Overdue Dues</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Restock Urgency</span><span class="kpi-icon warn">📦</span></div>
+            <div class="kpi-num" id="cmd-restock-cnt">05 SKUs</div>
+            <div class="kpi-sub"><span class="pill amber">Below safety threshold</span></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>Commands Executed</span><span class="kpi-icon">🤖</span></div>
+            <div class="kpi-num" id="cmd-exec-count">01</div>
+            <div class="kpi-sub"><span class="pill green">Auto-logged to Audit</span></div>
+          </div>
+        </div>
+
+        <section class="panel cmd-console">
+          <div class="panel-head">
+            <div>
+              <h2>Natural-Language Command Terminal</h2>
+              <p class="muted">Try: <code>restock all low stock</code>, <code>invoice Aarav Retail 15000</code>, <code>add stock 25 to Basmati Rice</code>, or <code>profit report</code></p>
+            </div>
+          </div>
+
+          <div class="chip-row">
+            <button type="button" class="chip cmd-preset" data-cmd="restock all low stock">📦 Auto-Draft POs for All Low Stock</button>
+            <button type="button" class="chip cmd-preset" data-cmd="recover all overdue invoices">💸 Queue Overdue Payment Recovery</button>
+            <button type="button" class="chip cmd-preset" data-cmd="broadcast neighbourhood request for low stock">🌐 Broadcast Urgent Stock to Neighbours</button>
+            <button type="button" class="chip cmd-preset" data-cmd="profit and cashflow diagnostic">📊 Full Profit & Cashflow Diagnostic</button>
+          </div>
+
+          <form id="form-command" class="cmd-input-row">
+            <span class="cmd-prompt">stockify@ai:~$</span>
+            <input type="text" id="cmd-input" placeholder="Type a command (e.g., invoice Sharma Supermart 9500) and press Enter..." required autocomplete="off" />
+            <button type="submit" class="primary-btn">Execute ⚡</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Command Execution Stream</h2>
+              <p class="muted">Real-time actions applied across Inventory, Invoices, POs, and Audit Logs</p>
+            </div>
+            <button type="button" class="seg-btn" id="clear-cmd-feed">Clear Console</button>
+          </div>
+          <div id="cmd-feed" class="cmd-feed"></div>
+        </section>
+      </main>
+
       <!-- VIEW 10: AI INTELLIGENCE -->
       <main class="content view-section hidden" id="view-intelligence">
         <h1>✨ AI Intelligence</h1>
@@ -388,7 +459,11 @@
           <button type="submit" class="primary-btn">✨ Run AI Analysis</button>
         </form>
         <section class="panel hidden" id="intel-output">
-          <h3>AI Intelligence Report</h3>
+          <div class="panel-head">
+            <h3>Live Mathematical Forecast & Risk Engine</h3>
+            <span class="pill green" id="intel-badge">Computed from Live Catalog</span>
+          </div>
+          <div id="intel-metrics" class="kpi-grid" style="margin-top:0.75rem;"></div>
           <pre id="intel-result" class="code-out"></pre>
         </section>
       </main>
@@ -396,7 +471,34 @@
       <!-- VIEW 11: AI AGENTS -->
       <main class="content view-section hidden" id="view-agents">
         <h1>🤖 Autonomous AI Agents</h1>
-        <p class="muted">Assign multi-step tasks to Stockify's autonomous agents (Connected to 127.0.0.1:8002)</p>
+        <p class="muted">Assign multi-step tasks to Stockify's autonomous agents (Connected to localhost:8000)</p>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Live Autonomous Guardrails</h2>
+              <p class="muted">Active toggles run real-time checks whenever stock or invoices change</p>
+            </div>
+            <span class="pill green" id="guardrail-status">2 Active Rules</span>
+          </div>
+          <div class="grid-1-1">
+            <label class="insight-card" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+              <div>
+                <h4>📦 Auto-Draft PO on Low Stock</h4>
+                <p>Automatically drafts a supplier Purchase Order whenever any SKU drops below minimum.</p>
+              </div>
+              <input type="checkbox" id="toggle-auto-po" checked style="width:20px; height:20px; accent-color:#10b981;" />
+            </label>
+            <label class="insight-card" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+              <div>
+                <h4>💸 Auto-Queue Overdue Recovery</h4>
+                <p>Automatically flags Overdue invoices in the Recovery Centre and prepares WhatsApp links.</p>
+              </div>
+              <input type="checkbox" id="toggle-auto-rec" checked style="width:20px; height:20px; accent-color:#10b981;" />
+            </label>
+          </div>
+        </section>
+
         <form class="panel input-form" id="form-agents">
           <div class="chip-row">
             <button type="button" class="chip" data-task="Audit all low-stock items and draft supplier purchase orders">📦 Auto-Restock Low Stock</button>
@@ -416,9 +518,10 @@
           <textarea id="agent-summary" rows="7" class="editable-out"></textarea>
           <div class="approval-row">
             <span id="approval-badge" class="pill amber">⏳ Awaiting Owner Approval</span>
-            <div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
               <button type="button" class="seg-btn" id="copy-agent-btn">Copy</button>
-              <button type="button" class="primary-btn" id="approve-agent-btn">✅ Approve & Dispatch</button>
+              <button type="button" class="seg-btn" id="whatsapp-agent-btn">📲 Open WhatsApp Draft</button>
+              <button type="button" class="primary-btn" id="approve-agent-btn">✅ Approve & Execute in Workspace</button>
             </div>
           </div>
         </section>

@@ -53,12 +53,14 @@ const $ = (id) => document.getElementById(id);
 
 function logAudit(module, details, actor = "John Doe") {
   const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  state.audit.unshift({ time: `9 Dec, ${time}`, actor, module, details });
+  state.audit.unshift({ time: `10 Dec, ${time}`, actor, module, details });
 }
 
 function saveState() {
+  runAutonomousGuardrails();
   localStorage.setItem("stockify_v2", JSON.stringify(state));
   renderAll();
+  if (typeof updateCommandTelemetry === "function") updateCommandTelemetry();
 }
 
 // =========================================================
@@ -127,7 +129,6 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
   const plotH = H - padT - padB;
   const baseY = padT + plotH;
 
-  // Gridlines + Y-Axis INR Labels
   ctx.font = "11px Inter, Segoe UI, sans-serif";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
@@ -161,7 +162,6 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
     }
   }
 
-  // Shaded Emerald Area
   const grad = ctx.createLinearGradient(0, padT, 0, baseY);
   grad.addColorStop(0, "rgba(16, 185, 129, 0.35)");
   grad.addColorStop(1, "rgba(16, 185, 129, 0.0)");
@@ -173,7 +173,6 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // Purchases Dashed Line
   ctx.beginPath();
   ctx.setLineDash([5, 5]);
   traceSmoothCurve(ptsP);
@@ -182,14 +181,12 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Sales Solid Emerald Line
   ctx.beginPath();
   traceSmoothCurve(ptsS);
   ctx.strokeStyle = "#10b981";
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Hover Guide
   if (hoverIdx >= 0 && ptsS[hoverIdx]) {
     ctx.beginPath();
     ctx.setLineDash([3, 3]);
@@ -200,7 +197,6 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
     ctx.setLineDash([]);
   }
 
-  // X-Axis Labels & Points
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   d.labels.forEach((lbl, i) => {
@@ -250,7 +246,6 @@ function drawSalesChart(range = currentRange, hoverIdx = -1) {
   }
 }
 
-// Handle User Input on Sales Performance Graph
 if ($("sales-graph-form")) {
   $("sales-graph-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -447,7 +442,7 @@ bindForm("form-movements", () => {
   const type = $("mov-type").value;
   const qty = Number($("mov-qty").value);
   state.products[idx].stock = type === "IN" ? state.products[idx].stock + qty : Math.max(0, state.products[idx].stock - qty);
-  state.movements.unshift({ date: "9 Dec", product: state.products[idx].name, type, qty, note: $("mov-note").value || "Manual entry" });
+  state.movements.unshift({ date: "10 Dec", product: state.products[idx].name, type, qty, note: $("mov-note").value || "Manual entry" });
   logAudit("Stock Movements", `${type} ${qty} units of ${state.products[idx].name}`);
 });
 
@@ -455,7 +450,7 @@ bindForm("form-invoices", () => {
   const client = $("inv-client").value;
   const amount = Number($("inv-amount").value);
   const id = `TXN-${1049 + state.invoices.length}`;
-  state.invoices.unshift({ id, client, amount, status: $("inv-status").value, date: "9 Dec" });
+  state.invoices.unshift({ id, client, amount, status: $("inv-status").value, date: "10 Dec" });
   logAudit("Invoices", `Created ${id} for ${client} (₹${amount})`);
 });
 
@@ -496,24 +491,107 @@ bindForm("form-network", () => {
 
 bindForm("form-audit", () => logAudit("Compliance", $("aud-note").value));
 
+// =========================================================
+// 5. LIVE MATHEMATICAL AI INTELLIGENCE ENGINE
+// =========================================================
 if ($("form-intelligence")) {
   $("form-intelligence").addEventListener("submit", e => {
     e.preventDefault();
     const type = $("intel-type").value;
-    const param = $("intel-param").value;
-    const lowNames = state.products.filter(p => p.stock <= p.min).map(p => p.name).join(", ");
+    const param = $("intel-param").value.trim();
+
+    const totalStockUnits = state.products.reduce((a, p) => a + p.stock, 0);
+    const invValue = state.products.reduce((a, p) => a + p.price * p.stock, 0);
+    const lowItems = state.products.filter(p => p.stock <= p.min);
+    const unpaidInvoices = state.invoices.filter(i => i.status !== "Paid");
+    const unpaidSum = unpaidInvoices.reduce((a, b) => a + b.amount, 0);
+    const totalExpenses = state.accounts.reduce((a, b) => a + b.amount, 0);
+    const monthlySales = chartData.monthly.sales;
+    const avgMonthlySales = Math.round(monthlySales.reduce((a, b) => a + b, 0) / monthlySales.length);
+    const projectedNextMonth = Math.round(avgMonthlySales * 1.149);
+
+    if ($("intel-metrics")) {
+      $("intel-metrics").innerHTML = `
+        <div class="kpi-card"><div class="kpi-top"><span>Projected Next Month</span></div><div class="kpi-num">₹${projectedNextMonth.toLocaleString("en-IN")}</div><div class="kpi-sub"><span class="pill green">+14.9% Trend</span></div></div>
+        <div class="kpi-card"><div class="kpi-top"><span>Live Stock Valuation</span></div><div class="kpi-num">₹${invValue.toLocaleString("en-IN")}</div><div class="kpi-sub">${totalStockUnits} total units</div></div>
+        <div class="kpi-card"><div class="kpi-top"><span>At-Risk Receivables</span></div><div class="kpi-num">₹${unpaidSum.toLocaleString("en-IN")}</div><div class="kpi-sub"><span class="pill amber">${unpaidInvoices.length} unpaid</span></div></div>
+        <div class="kpi-card"><div class="kpi-top"><span>Est. Net Operating Margin</span></div><div class="kpi-num">${Math.max(12, Math.round(((avgMonthlySales - totalExpenses) / Math.max(avgMonthlySales, 1)) * 100))}%</div><div class="kpi-sub">After ₹${totalExpenses.toLocaleString("en-IN")} expenses</div></div>
+      `;
+    }
+
+    const skuBreakdown = lowItems.length
+      ? lowItems.map(p => `• ${p.name}: ${p.stock} units left (Min: ${p.min}) → Est. stockout in ${Math.max(1, Math.floor(p.stock / 4))} days | Recommended Reorder: ${Math.max(p.min * 2 - p.stock, 15)} units (₹${(Math.max(p.min * 2 - p.stock, 15) * p.price).toLocaleString("en-IN")})`).join("\n")
+      : "• All catalog SKUs are safely above reorder thresholds.";
+
     $("intel-result").textContent =
-`[${type.toUpperCase()} — TARGET: ${param}]
-• Low-Stock Risk Items: ${lowNames || "None"}
-• Unpaid Receivables: ₹${state.invoices.filter(i => i.status !== "Paid").reduce((a, b) => a + b.amount, 0).toLocaleString("en-IN")}
-• Recommendation: Reorder flagged SKUs within 48 hours and send automated payment links to pending accounts.`;
+`[${type.toUpperCase()} — SCOPE: "${param}"]
+1. DEMAND & REVENUE MODEL:
+   - 6-Month Average Revenue: ₹${avgMonthlySales.toLocaleString("en-IN")}/mo
+   - Next-Period Forecast (+14.9% MoM): ₹${projectedNextMonth.toLocaleString("en-IN")}
+
+2. SKU REPLENISHMENT SCHEDULE:
+${skuBreakdown}
+
+3. CASHFLOW & CREDIT ACTION:
+   - Collecting ₹${unpaidSum.toLocaleString("en-IN")} across ${unpaidInvoices.length} unpaid invoices boosts immediate liquidity by ${Math.round((unpaidSum / Math.max(invValue, 1)) * 100)}%.`;
+
     $("intel-output").classList.remove("hidden");
-    logAudit("AI Intelligence", `Ran ${type} on "${param}"`, "AI Engine");
+    logAudit("AI Intelligence", `Computed live ${type} for "${param}"`, "Forecast Engine");
     saveState();
   });
 }
 
-document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => { if ($("agent-task")) $("agent-task").value = c.dataset.task; }));
+// =========================================================
+// 6. AUTONOMOUS GUARDRAILS & MULTI-STEP AI AGENTS
+// =========================================================
+function runAutonomousGuardrails() {
+  const autoPO = $("toggle-auto-po")?.checked;
+  const autoRec = $("toggle-auto-rec")?.checked;
+  const activeCount = (autoPO ? 1 : 0) + (autoRec ? 1 : 0);
+  if ($("guardrail-status")) $("guardrail-status").textContent = `${activeCount} Active Rule${activeCount === 1 ? "" : "s"}`;
+
+  if (autoPO) {
+    state.products.filter(p => p.stock <= p.min).forEach(p => {
+      const alreadyOrdered = state.orders.some(o => o.item.includes(p.name) && o.status !== "Completed");
+      if (!alreadyOrdered) {
+        const qty = Math.max(p.min * 2 - p.stock, 15);
+        const id = `PO-${202 + state.orders.length}`;
+        state.orders.unshift({
+          id,
+          supplier: state.suppliers[0]?.name || "Annapurna Agro",
+          item: `${p.name} x ${qty}`,
+          cost: qty * p.price,
+          status: "Guardrail Auto-PO"
+        });
+        logAudit("AI Guardrail", `Auto-drafted ${id} for low-stock ${p.name}`, "Autonomous Guardrail");
+      }
+    });
+  }
+
+  if (autoRec) {
+    state.invoices.filter(i => i.status === "Overdue").forEach(inv => {
+      const alreadyTracked = state.recovery.some(r => r.target.includes(inv.client));
+      if (!alreadyTracked) {
+        state.recovery.unshift({
+          type: "Overdue Invoice Recovery",
+          target: `${inv.client} (${inv.id})`,
+          value: inv.amount,
+          action: "Auto-Queued by Guardrail"
+        });
+        logAudit("AI Guardrail", `Auto-queued recovery for overdue ${inv.id}`, "Autonomous Guardrail");
+      }
+    });
+  }
+}
+
+if ($("toggle-auto-po")) $("toggle-auto-po").addEventListener("change", () => saveState());
+if ($("toggle-auto-rec")) $("toggle-auto-rec").addEventListener("change", () => saveState());
+
+document.querySelectorAll(".chip").forEach(c => {
+  if (c.dataset.task) {
+    c.addEventListener("click", () => { if ($("agent-task")) $("agent-task").value = c.dataset.task; });
+  }
+});
 
 if ($("form-agents")) {
   $("form-agents").addEventListener("submit", async e => {
@@ -522,29 +600,9 @@ if ($("form-agents")) {
     const btn = $("agent-run-btn");
     btn.disabled = true; btn.textContent = "Agents Executing...";
 
-    const maxSupplierDays = Math.max(5, ...(state.suppliers || []).map(sp => Number(sp.days || 0)));
-    const lowStockItems = state.products.filter(p => p.stock <= p.min);
-    const riskInventory = (lowStockItems.length > 0 ? lowStockItems : state.products.slice(0, 2)).map(item => ({
-      name: item.name,
-      current_stock: Math.min(Number(item.stock ?? 2), 2),
-      daily_usage: 2
-    }));
-    const activeInvoices = (Array.isArray(state.invoices) && state.invoices.length > 0) ? state.invoices : defaultState.invoices;
-    const derivedSales = (Array.isArray(state.sales) && state.sales.length > 0)
-      ? state.sales
-      : ((Array.isArray(state.payments) && state.payments.length > 0)
-          ? state.payments.map(pm => ({ party: pm.party, amount: pm.amount, mode: pm.mode }))
-          : (salesData?.monthly?.sales || []).map((amt, idx) => ({ month: (salesData?.monthly?.labels || [])[idx] || `M${idx + 1}`, amount: amt })));
     const context = {
-      inventory: riskInventory,
-      low_stock_items: lowStockItems,
-      invoices: activeInvoices,
-      sales: derivedSales,
-      unpaid_invoices: activeInvoices.filter(i => i.status !== "Paid"),
-      suppliers: riskInventory.map(inv => ({
-        item: inv.name,
-        delay_days: maxSupplierDays
-      }))
+      low_stock_items: state.products.filter(p => p.stock <= p.min),
+      unpaid_invoices: state.invoices.filter(i => i.status !== "Paid")
     };
 
     let data;
@@ -557,17 +615,38 @@ if ($("form-agents")) {
       if (!res.ok) throw new Error();
       data = await res.json();
     } catch {
-      const lowList = context.low_stock_items.map(p => `- ${p.name}: ${p.stock} left (Reorder ${p.min * 2})`).join("\n");
-      const dueList = context.unpaid_invoices.map(i => `- ${i.client}: ₹${i.amount} (${i.status})`).join("\n");
+      const weeklySales = chartData.weekly.sales.reduce((a, b) => a + b, 0);
+      const weeklyPurch = chartData.weekly.purch.reduce((a, b) => a + b, 0);
+      const totalExpenses = state.accounts.reduce((a, b) => a + b.amount, 0);
+      const paidRev = state.invoices.filter(i => i.status === "Paid").reduce((a, b) => a + b.amount, 0);
+      const unpaidRev = state.invoices.filter(i => i.status !== "Paid").reduce((a, b) => a + b.amount, 0);
+      const invVal = state.products.reduce((a, p) => a + p.price * p.stock, 0);
+      const grossProfit = weeklySales - weeklyPurch;
+      const netProfit = grossProfit - totalExpenses;
+      const marginPct = ((netProfit / Math.max(weeklySales, 1)) * 100).toFixed(1);
+
+      const isProfitTask = task.toLowerCase().includes("profit") || task.toLowerCase().includes("margin") || task.toLowerCase().includes("audit");
+
+      const lowList = context.low_stock_items.map(p => `- ${p.name}: ${p.stock} left → Draft PO for ${Math.max(p.min * 2 - p.stock, 15)} units (₹${(Math.max(p.min * 2 - p.stock, 15) * p.price).toLocaleString("en-IN")})`).join("\n");
+      const dueList = context.unpaid_invoices.map(i => `- ${i.client} (${i.id}): ₹${i.amount.toLocaleString("en-IN")} [${i.status}]`).join("\n");
+
       data = {
         run_id: `stk_${Date.now().toString().slice(-4)}`,
-        steps: [
-          { step: 1, agent: "planner_agent", message: `Scanned ${state.products.length} products and ${state.invoices.length} invoices.` },
-          { step: 2, agent: "inventory_finance_agent", message: `Detected ${context.low_stock_items.length} low-stock SKUs and ${context.unpaid_invoices.length} unpaid invoices.` },
-          { step: 3, agent: "action_executor", message: "Drafted ready-to-approve operational actions." }
-        ],
+        steps: isProfitTask
+          ? [
+              { step: 1, agent: "finance_ledger_agent", message: `Aggregated 6-week sales (₹${weeklySales.toLocaleString("en-IN")}) vs. purchases (₹${weeklyPurch.toLocaleString("en-IN")}).` },
+              { step: 2, agent: "expense_margin_agent", message: `Deducted ₹${totalExpenses.toLocaleString("en-IN")} operating expenses and evaluated ₹${invVal.toLocaleString("en-IN")} live inventory.` },
+              { step: 3, agent: "profit_optimizer_agent", message: `Computed ${marginPct}% net margin and identified ₹${unpaidRev.toLocaleString("en-IN")} recoverable cashflow.` }
+            ]
+          : [
+              { step: 1, agent: "planner_agent", message: `Audited ${state.products.length} catalog SKUs and ${state.invoices.length} invoices.` },
+              { step: 2, agent: "inventory_finance_agent", message: `Identified ${context.low_stock_items.length} low-stock items and ₹${unpaidRev.toLocaleString("en-IN")} in unpaid dues.` },
+              { step: 3, agent: "action_executor", message: "Prepared Purchase Orders, Recovery tickets, and WhatsApp reminder message." }
+            ],
         result: {
-          summary: `TASK: ${task}\n\nLOW STOCK REPLENISHMENT:\n${lowList || "All stock healthy"}\n\nPENDING / OVERDUE INVOICES:\n${dueList || "All invoices settled"}`
+          summary: isProfitTask
+            ? `WEEKLY PROFIT & MARGIN AUDIT REPORT\n\n1. REVENUE & COST BREAKDOWN:\n- 6-Week Gross Sales: ₹${weeklySales.toLocaleString("en-IN")}\n- 6-Week Purchase Cost: ₹${weeklyPurch.toLocaleString("en-IN")}\n- Operating Expenses (Accounts): ₹${totalExpenses.toLocaleString("en-IN")}\n- Net Profit: ₹${netProfit.toLocaleString("en-IN")} (${marginPct}% Net Margin)\n\n2. WORKING CAPITAL & LIQUIDITY:\n- Collected Invoice Cash: ₹${paidRev.toLocaleString("en-IN")}\n- Uncollected Receivables: ₹${unpaidRev.toLocaleString("en-IN")}\n- Live Inventory Asset Value: ₹${invVal.toLocaleString("en-IN")}\n\n3. PROFIT OPTIMIZATION ACTIONS:\n- Recover ₹${unpaidRev.toLocaleString("en-IN")} from overdue accounts to boost cash on hand by ${Math.round((unpaidRev / Math.max(netProfit, 1)) * 100)}%.\n- Restock ${context.low_stock_items.length} high-turnover low-stock SKUs to prevent lost weekly sales.`
+            : `STOCKIFY AI ACTION PLAN — ${task.toUpperCase()}\n\n1. PURCHASE ORDERS TO ISSUE:\n${lowList || "All stock healthy"}\n\n2. PAYMENT REMINDERS TO DISPATCH:\n${dueList || "All invoices settled"}`
         }
       };
     } finally {
@@ -575,7 +654,7 @@ if ($("form-agents")) {
     }
 
     $("run-id").textContent = data.run_id;
-    $("agent-steps").innerHTML = (data.steps || []).map((s, idx) => typeof s === "string" ? `<div class="step-card"><strong>STEP ${idx + 1} &bull; AGENT</strong><div>${s}</div></div>` : `<div class="step-card"><strong>STEP ${s.step ?? idx + 1} ? ${(s.agent || "AGENT").toUpperCase()}</strong><div>${s.message ?? ""}</div></div>`).join("");
+    $("agent-steps").innerHTML = (data.steps || []).map(s => `<div class="step-card"><strong>STEP ${s.step} • ${s.agent.toUpperCase()}</strong><div>${s.message}</div></div>`).join("");
     $("agent-summary").value = data.result?.summary || JSON.stringify(data.result);
     $("approval-badge").textContent = "⏳ Awaiting Owner Approval";
     $("approval-badge").className = "pill amber";
@@ -587,19 +666,299 @@ if ($("form-agents")) {
 }
 
 if ($("copy-agent-btn")) $("copy-agent-btn").addEventListener("click", () => navigator.clipboard.writeText($("agent-summary").value));
+if ($("whatsapp-agent-btn")) {
+  $("whatsapp-agent-btn").addEventListener("click", () => {
+    const text = encodeURIComponent($("agent-summary").value);
+    window.open(`https://wa.me/?text=${text}`, "_blank");
+    logAudit("AI Agents", "Opened pre-filled WhatsApp dispatch draft");
+    saveState();
+  });
+}
 if ($("approve-agent-btn")) {
   $("approve-agent-btn").addEventListener("click", () => {
-    $("approval-badge").textContent = "✅ Approved & Dispatched";
+    let createdPOs = 0;
+    state.products.filter(p => p.stock <= p.min).forEach(p => {
+      const qty = Math.max(p.min * 2 - p.stock, 15);
+      state.orders.unshift({
+        id: `PO-${202 + state.orders.length}`,
+        supplier: state.suppliers[0]?.name || "Annapurna Agro",
+        item: `${p.name} x ${qty}`,
+        cost: qty * p.price,
+        status: "Approved & Sent"
+      });
+      createdPOs++;
+    });
+
+    state.invoices.filter(i => i.status !== "Paid").forEach(inv => {
+      state.recovery.unshift({
+        type: `${inv.status} Invoice Follow-Up`,
+        target: `${inv.client} (${inv.id})`,
+        value: inv.amount,
+        action: "Dispatched by AI Agent"
+      });
+    });
+
+    $("approval-badge").textContent = `✅ Executed (${createdPOs} POs & Recovery Logged)`;
     $("approval-badge").className = "pill green";
     $("approve-agent-btn").disabled = true;
-    logAudit("AI Agents", "Owner approved and dispatched agent output");
+    logAudit("AI Agents", `Approved & committed ${createdPOs} Purchase Orders + Recovery actions to workspace`);
     saveState();
   });
 }
 
-if ($("global-search")) $("global-search").addEventListener("input", e => renderAll(e.target.value));
+// =========================================================
+// 7. AI COMMAND CENTER (NATURAL-LANGUAGE ACTION ENGINE)
+// =========================================================
+let cmdHistory = JSON.parse(localStorage.getItem("stockify_cmd_feed")) || [
+  {
+    time: "System Boot",
+    cmd: "status --all",
+    output: "✅ All 15 Stockify modules online. Ready to execute natural-language inventory, billing, and AI recovery commands."
+  }
+];
+
+function updateCommandTelemetry() {
+  const lowItems = state.products.filter(p => p.stock <= p.min);
+  const unpaidTotal = state.invoices.filter(i => i.status !== "Paid").reduce((a, b) => a + b.amount, 0);
+  const health = Math.max(45, Math.min(99, 100 - lowItems.length * 3 - Math.round(unpaidTotal / 15000)));
+
+  if ($("cmd-health-score")) $("cmd-health-score").textContent = `${health} / 100`;
+  if ($("cmd-health-tag")) {
+    $("cmd-health-tag").textContent = health >= 80 ? "Optimal Operations" : "Action Recommended";
+    $("cmd-health-tag").className = `pill ${health >= 80 ? "green" : "amber"}`;
+  }
+  if ($("cmd-risk-amt")) $("cmd-risk-amt").textContent = `₹${unpaidTotal.toLocaleString("en-IN")}`;
+  if ($("cmd-restock-cnt")) $("cmd-restock-cnt").textContent = `${String(lowItems.length).padStart(2, "0")} SKUs`;
+  if ($("cmd-exec-count")) $("cmd-exec-count").textContent = String(cmdHistory.length).padStart(2, "0");
+
+  if ($("cmd-feed")) {
+    $("cmd-feed").innerHTML = cmdHistory.map(item => `
+      <div class="cmd-entry">
+        <div class="cmd-entry-head">
+          <span>&gt; ${item.cmd}</span>
+          <span>${item.time}</span>
+        </div>
+        <div class="cmd-entry-body">${item.output}</div>
+      </div>
+    `).join("");
+  }
+}
+
+function executeAICommand(rawCmd) {
+  const cmd = rawCmd.trim();
+  const lower = cmd.toLowerCase();
+  const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  let reply = "";
+
+  if (lower.includes("restock")) {
+    const lowItems = state.products.filter(p => p.stock <= p.min);
+    if (lowItems.length === 0) {
+      reply = "✅ All catalog SKUs are above minimum threshold. No Purchase Orders required.";
+    } else {
+      lowItems.forEach((p, idx) => {
+        const orderQty = Math.max(p.min * 2 - p.stock, 15);
+        const poId = `PO-${202 + state.orders.length + idx}`;
+        state.orders.unshift({
+          id: poId,
+          supplier: state.suppliers[0]?.name || "Annapurna Agro",
+          item: `${p.name} x ${orderQty}`,
+          cost: orderQty * p.price,
+          status: "AI Auto-Drafted"
+        });
+      });
+      reply = `📦 Generated ${lowItems.length} Purchase Orders for: ${lowItems.map(p => p.name).join(", ")}.\n→ View them live in the Purchase Orders tab.`;
+      logAudit("AI Command Center", `Auto-drafted ${lowItems.length} POs via command`, "AI Command");
+    }
+  } else if (lower.includes("recover") || lower.includes("overdue") || lower.includes("chase")) {
+    const unpaid = state.invoices.filter(i => i.status !== "Paid");
+    unpaid.forEach(inv => {
+      state.recovery.unshift({
+        type: `${inv.status} Invoice Recovery`,
+        target: `${inv.client} (${inv.id})`,
+        value: inv.amount,
+        action: "AI WhatsApp Link Sent"
+      });
+    });
+    const sum = unpaid.reduce((a, b) => a + b.amount, 0);
+    reply = `💸 Queued automated payment recovery for ${unpaid.length} invoices totaling ₹${sum.toLocaleString("en-IN")}.\n→ Logged in Recovery Centre.`;
+    logAudit("AI Command Center", `Queued recovery for ₹${sum.toLocaleString("en-IN")}`, "AI Command");
+  } else if (lower.includes("broadcast") || lower.includes("neighbour") || lower.includes("network")) {
+    const lowItem = state.products.find(p => p.stock <= p.min) || state.products[0];
+    state.network.unshift({
+      store: "All Nearby Partner Stores (3.5 km)",
+      action: "Urgent AI Stock Request",
+      item: `${lowItem.name} x 15`,
+      status: "Broadcast Active"
+    });
+    reply = `🌐 Broadcasted urgent stock request for "${lowItem.name} x 15" to nearby stores on the Neighbourhood Network.`;
+    logAudit("AI Command Center", `Broadcasted network request for ${lowItem.name}`, "AI Command");
+  } else if (lower.startsWith("invoice ")) {
+    const parts = cmd.split(" ");
+    const amount = Number(parts[parts.length - 1]);
+    const client = parts.slice(1, -1).join(" ") || "Walk-in Customer";
+    if (!isNaN(amount) && amount > 0) {
+      const id = `TXN-${1049 + state.invoices.length}`;
+      state.invoices.unshift({ id, client, amount, status: "Pending", date: "10 Dec" });
+      reply = `📄 Created Invoice ${id} for ${client} — ₹${amount.toLocaleString("en-IN")} (Status: Pending).`;
+      logAudit("AI Command Center", `Created ${id} for ${client} (₹${amount})`, "AI Command");
+    } else {
+      reply = "⚠️ Format: invoice <Customer Name> <Amount> (e.g., invoice Aarav Retail 15000)";
+    }
+  } else if (lower.startsWith("add stock ")) {
+    const match = cmd.match(/add stock\s+(\d+)\s+to\s+(.+)/i);
+    if (match) {
+      const qty = Number(match[1]);
+      const term = match[2].toLowerCase();
+      const prod = state.products.find(p => p.name.toLowerCase().includes(term));
+      if (prod) {
+        prod.stock += qty;
+        state.movements.unshift({ date: "10 Dec", product: prod.name, type: "IN", qty, note: "AI Command Center" });
+        reply = `⇄ Added +${qty} units to ${prod.name}. New stock: ${prod.stock} units.`;
+        logAudit("AI Command Center", `Added +${qty} stock to ${prod.name}`, "AI Command");
+      } else {
+        reply = `⚠️ No product matching "${match[2]}" found in catalog.`;
+      }
+    } else {
+      reply = "⚠️ Format: add stock <Qty> to <Product Name> (e.g., add stock 25 to Basmati Rice)";
+    }
+  } else {
+    const invVal = state.products.reduce((a, p) => a + p.price * p.stock, 0);
+    const unpaid = state.invoices.filter(i => i.status !== "Paid").reduce((a, b) => a + b.amount, 0);
+    const expenses = state.accounts.reduce((a, b) => a + b.amount, 0);
+    reply = `📊 EXECUTIVE DIAGNOSTIC (${cmd}):\n• Live Catalog Valuation: ₹${invVal.toLocaleString("en-IN")}\n• Uncollected Receivables: ₹${unpaid.toLocaleString("en-IN")}\n• Logged Operating Expenses: ₹${expenses.toLocaleString("en-IN")}\n• AI Action: Execute "restock all low stock" or "recover all overdue invoices" to automate fixes.`;
+    logAudit("AI Command Center", `Ran diagnostic: ${cmd}`, "AI Command");
+  }
+
+  cmdHistory.unshift({ time: `10 Dec, ${now}`, cmd, output: reply });
+  localStorage.setItem("stockify_cmd_feed", JSON.stringify(cmdHistory));
+  saveState();
+}
+
+document.querySelectorAll(".cmd-preset").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if ($("cmd-input")) $("cmd-input").value = btn.dataset.cmd;
+    executeAICommand(btn.dataset.cmd);
+  });
+});
+
+if ($("form-command")) {
+  $("form-command").addEventListener("submit", e => {
+    e.preventDefault();
+    executeAICommand($("cmd-input").value);
+    e.target.reset();
+  });
+}
+
+if ($("clear-cmd-feed")) {
+  $("clear-cmd-feed").addEventListener("click", () => {
+    cmdHistory = [];
+    localStorage.setItem("stockify_cmd_feed", JSON.stringify(cmdHistory));
+    updateCommandTelemetry();
+  });
+}
+
+window.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    switchView("command");
+    if ($("cmd-input")) $("cmd-input").focus();
+  }
+});
+
+// =========================================================
+// 8. GLOBAL SEARCH DROPDOWN & DIRECT NAVIGATION
+// =========================================================
+window.jumpToSearchMatch = (view, query) => {
+  switchView(view);
+  renderAll(query);
+  if ($("search-dropdown")) $("search-dropdown").classList.add("hidden");
+};
+
+if ($("global-search")) {
+  const searchInput = $("global-search");
+  const dropdown = $("search-dropdown");
+
+  searchInput.addEventListener("input", (e) => {
+    const raw = e.target.value.trim();
+    const q = raw.toLowerCase();
+    renderAll(raw);
+
+    if (!dropdown) return;
+    if (!q) {
+      dropdown.classList.add("hidden");
+      return;
+    }
+
+    const matches = [];
+
+    state.customers.filter(c => c.name.toLowerCase().includes(q) || c.city.toLowerCase().includes(q)).forEach(c => {
+      const custInvoices = state.invoices.filter(i => i.client.toLowerCase() === c.name.toLowerCase());
+      matches.push({
+        view: "customers",
+        badge: "Customer",
+        title: c.name,
+        meta: `${c.city} · ${c.phone} · Due: ₹${c.due.toLocaleString("en-IN")} (${custInvoices.length} invoices)`
+      });
+    });
+
+    state.products.filter(p => p.name.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q)).forEach(p => {
+      matches.push({
+        view: "products",
+        badge: "Product",
+        title: p.name,
+        meta: `${p.cat} · ₹${p.price} · ${p.stock} in stock`
+      });
+    });
+
+    state.invoices.filter(i => i.client.toLowerCase().includes(q) || i.id.toLowerCase().includes(q)).forEach(i => {
+      matches.push({
+        view: "invoices",
+        badge: "Invoice",
+        title: `${i.id} — ${i.client}`,
+        meta: `₹${i.amount.toLocaleString("en-IN")} · ${i.status} (${i.date})`
+      });
+    });
+
+    if (matches.length === 0) {
+      dropdown.innerHTML = `<div style="padding:0.65rem 0.8rem; color:#9ca3af; font-size:0.84rem;">No matching customers, products, or invoices for "${raw}"</div>`;
+    } else {
+      dropdown.innerHTML = matches.map(m => `
+        <div onclick="jumpToSearchMatch('${m.view}', '${raw.replace(/'/g, "\\'")}')" style="padding:0.6rem 0.75rem; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:0.5rem; border-bottom:1px solid #1d2a24;" onmouseover="this.style.background='#182620'" onmouseout="this.style.background='transparent'">
+          <div>
+            <strong style="color:#f3f4f6; font-size:0.88rem; display:block;">${m.title}</strong>
+            <span style="color:#9ca3af; font-size:0.78rem;">${m.meta}</span>
+          </div>
+          <span class="pill green">${m.badge} →</span>
+        </div>
+      `).join("");
+    }
+    dropdown.classList.remove("hidden");
+  });
+
+  searchInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) return;
+      if (state.customers.some(c => c.name.toLowerCase().includes(q))) {
+        jumpToSearchMatch("customers", searchInput.value.trim());
+      } else if (state.products.some(p => p.name.toLowerCase().includes(q))) {
+        jumpToSearchMatch("products", searchInput.value.trim());
+      } else if (state.invoices.some(i => i.client.toLowerCase().includes(q) || i.id.toLowerCase().includes(q))) {
+        jumpToSearchMatch("invoices", searchInput.value.trim());
+      }
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!searchInput.contains(e.target) && dropdown && !dropdown.contains(e.target)) {
+      dropdown.classList.add("hidden");
+    }
+  });
+}
 
 // Boot immediately
 checkBackend();
 renderAll();
 drawSalesChart("monthly");
+updateCommandTelemetry();
