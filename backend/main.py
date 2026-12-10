@@ -170,7 +170,7 @@ def build_customer_notifications(
 
 
 def _fmt_inr(val: float) -> str:
-    return f"?{val:,.0f}" if float(val).is_integer() else f"?{val:,.2f}"
+    return f"\u20b9{val:,.0f}" if float(val).is_integer() else f"\u20b9{val:,.2f}"
 
 
 def build_profit_audit_payload(agent_ctx: dict[str, Any], task: str) -> dict[str, Any]:
